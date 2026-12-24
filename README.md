@@ -1,0 +1,47 @@
+# Lanternfall Vale
+
+A complete, original open-world game that runs offline in a desktop browser
+from its own static files. At dusk in a valley of five dark lighthouses, you
+are a small orange-cat courier with a red scarf and a starfire lantern. Follow
+the glowing route across the island — village, great tree, pine forests, a
+river, a snow-capped north — gather scattered starfire, and light all five
+lighthouses before full dark.
+
+## Play
+
+Open `game/index.html` in desktop Chrome (or serve `game/` with any static
+server). No network requests; everything loads from `game/`.
+
+- **WASD / arrows** — walk
+- **Shift** — sprint
+- **Space** — jump
+- **Drag mouse** — orbit camera, **wheel** — zoom
+- **E** — light a lighthouse when close
+
+The HUD shows the quest, lit towers, starfire count, and a vale map with the
+route, landmarks, and your position.
+
+## Build / dossier
+
+Node 22.18+:
+
+```sh
+MAKEFUN_OUTPUT_DIR=out node main.ts
+```
+
+This copies `game/` and `screenshots/` to `out/` and writes `out/dossier.json`
+using `vendor/makefun-game.ts` from the make.fun kit, unchanged.
+
+## Tech
+
+Hand-written procedural world (value-noise island terrain with vertex-colour
+biomes, instanced pine forest, village, great tree, five striped lighthouses,
+glowing route stones and lantern poles, fireflies) rendered with a vendored
+Three.js build (`game/vendor/three.min.js`, MIT). The courier, animation,
+quest, minimap, and HUD are original code in `game/src/`.
+
+## License
+
+MIT — see `LICENSE`. Three.js is MIT-licensed by its authors; the make.fun
+kit file `vendor/makefun-game.ts` is included unchanged as the contest
+requires.

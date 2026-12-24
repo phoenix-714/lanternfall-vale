@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanternfall Vale</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1a2340; font-family: Georgia, 'Times New Roman', serif; }
+  #scene { position: fixed; inset: 0; display: block; }
+  .hud { position: fixed; color: #fff7e6; text-shadow: 0 1px 6px rgba(10,10,40,.85); pointer-events: none; z-index: 5; }
+  #quest { top: 18px; left: 18px; background: rgba(24,20,52,.62); border: 1px solid rgba(255,196,110,.55);
+           border-radius: 12px; padding: 12px 16px 11px; max-width: 320px; }
+  #quest h1 { margin: 0 0 3px; font-size: 21px; letter-spacing: .06em; color: #ffd9a0; font-weight: 600; }
+  #quest .sub { font-size: 12.5px; opacity: .85; margin-bottom: 8px; font-style: italic; }
+  #quest .task { font-size: 15px; line-height: 1.35; }
+  #quest .task b { color: #ffca7a; }
+  #towers { margin-top: 7px; font-size: 17px; letter-spacing: .35em; color: #8d94b8; }
+  #towers .lit { color: #ffc46e; text-shadow: 0 0 9px #ff9d3c; }
+  #stars { top: 18px; right: 18px; text-align: right; font-size: 16px;
+           background: rgba(24,20,52,.55); border: 1px solid rgba(255,196,110,.4); border-radius: 12px; padding: 9px 14px; }
+  #stars .n { color: #ffe08a; font-size: 20px; }
+  #compass { top: 16px; left: 50%; transform: translateX(-50%); font-size: 14px; letter-spacing: .5em; opacity: .92; }
+  #minimap-wrap { right: 18px; bottom: 18px; background: rgba(24,20,52,.62); border: 1px solid rgba(255,196,110,.55);
+                  border-radius: 14px; padding: 8px; }
+  #minimap { display: block; border-radius: 9px; }
+  #minimap-wrap .cap { text-align: center; font-size: 11.5px; letter-spacing: .22em; margin-top: 5px; color: #ffd9a0; }
+  #hint { left: 18px; bottom: 16px; font-size: 13px; line-height: 1.55; opacity: .94;
+          background: rgba(24,20,52,.5); border-radius: 10px; padding: 8px 12px; }
+  #hint b { color: #ffca7a; font-weight: 600; }
+  #prompt { left: 50%; bottom: 15%; transform: translateX(-50%); font-size: 18px; display: none;
+            background: rgba(24,20,52,.72); border: 1px solid rgba(255,196,110,.7); border-radius: 999px; padding: 9px 20px; }
+  #prompt b { color: #ffca7a; }
+  #toast { left: 50%; top: 22%; transform: translateX(-50%); font-size: 30px; letter-spacing: .08em; color: #ffe3ae;
+           opacity: 0; transition: opacity .6s; text-align: center; }
+  #title { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center;
+           background: radial-gradient(ellipse at 50% 72%, rgba(255,140,60,.20), rgba(12,14,38,.55) 70%); color: #fff7e6; cursor: pointer; }
+  #title h1 { font-size: 64px; margin: 0; letter-spacing: .1em; color: #ffe3ae; text-shadow: 0 3px 26px rgba(255,140,50,.55); font-weight: 600; }
+  #title p { font-size: 18px; font-style: italic; opacity: .92; margin: 10px 0 26px; text-shadow: 0 1px 8px #000; }
+  #title .go { font-size: 16px; letter-spacing: .3em; border: 1px solid rgba(255,196,110,.8); border-radius: 999px;
+               padding: 11px 30px 11px 34px; background: rgba(24,20,52,.55); }
+  #title .keys { margin-top: 22px; font-size: 13.5px; opacity: .9; text-shadow: 0 1px 6px #000; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div class="hud" id="quest">
+  <h1>LANTERNFALL VALE</h1>
+  <div class="sub">dusk settles over the valley of five towers</div>
+  <div class="task">✦ Quest — carry the starfire and <b>light the five lighthouses</b> before full dark.</div>
+  <div id="towers"><span>♜</span><span>♜</span><span>♜</span><span>♜</span><span>♜</span></div>
+</div>
+<div class="hud" id="compass">W&nbsp;&nbsp;·&nbsp;&nbsp;N&nbsp;&nbsp;·&nbsp;&nbsp;E</div>
+<div class="hud" id="stars">✦ starfire <span class="n" id="star-count">0</span> / 30</div>
+<div class="hud" id="minimap-wrap"><canvas id="minimap" width="196" height="196"></canvas><div class="cap">VALE MAP · ROUTE</div></div>
+<div class="hud" id="hint"><b>WASD</b> walk · <b>Shift</b> sprint · <b>Space</b> jump<br>
+<b>Drag mouse</b> look · <b>Wheel</b> zoom · <b>E</b> light tower</div>
+<div class="hud" id="prompt">Press <b>E</b> to light the lighthouse</div>
+<div class="hud" id="toast"></div>
+
+<div id="title">
+  <h1>Lanternfall Vale</h1>
+  <p>One small courier. Five dark towers. A valley waiting for its light.</p>
+  <div class="go">CLICK TO BEGIN</div>
+  <div class="keys">WASD walk · Shift sprint · Space jump · Drag to look · E interact</div>
+</div>
+
+<script src="./vendor/three.min.js"></script>
+<script src="./src/world.js"></script>
+<script src="./src/character.js"></script>
+<script src="./src/main.js"></script>
+</body>
+</html>

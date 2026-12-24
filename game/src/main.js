@@ -1,0 +1,301 @@
+// Lanternfall Vale — game loop: third-person courier, quest of five towers,
+// starfire motes, minimap with the route, and screenshot camera presets.
+'use strict';
+
+(() => {
+  const params = new URLSearchParams(location.search);
+  const shot = params.get('shot');
+
+  const canvas = document.getElementById('scene');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.38;
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x6b5484, 140, 620);
+  const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 2000);
+
+  // dusk lighting: violet sky bounce, low warm sun
+  scene.add(new THREE.HemisphereLight(0xa894d8, 0x4a5a42, 1.25));
+  const sun = new THREE.DirectionalLight(0xffa866, 1.7);
+  sun.position.set(-260, 90, 190);
+  scene.add(sun);
+  const fill = new THREE.DirectionalLight(0x8d9fe0, 0.5);
+  fill.position.set(180, 140, -160);
+  scene.add(fill);
+
+  Vale.buildSky(scene);
+  const water = Vale.buildTerrain(scene);
+  Vale.buildForest(scene);
+  Vale.buildVillage(scene);
+  Vale.buildGreatTree(scene);
+  const towers = Vale.TOWERS.map((spot, i) => Vale.buildLighthouse(scene, spot, i));
+  const routePts = Vale.buildRoute(scene);
+  const motes = Vale.buildStarfire(scene);
+  const fireflies = Vale.buildFireflies(scene);
+
+  const courier = buildCourier();
+  scene.add(courier.root);
+
+  // --- player state ---------------------------------------------------------
+  const player = {
+    pos: new THREE.Vector3(Vale.VILLAGE.x, 0, Vale.VILLAGE.z + 9),
+    velY: 0, heading: Math.PI, grounded: true, speedNorm: 0,
+  };
+  player.pos.y = Vale.heightAt(player.pos.x, player.pos.z);
+  let camYaw = 0.35, camPitch = 0.34, camDist = 13.5;
+  let started = false, litCount = 0, starCount = 0, finished = false;
+  const startTime = performance.now();
+
+  const keys = {};
+  addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (e.code === 'Space') e.preventDefault();
+    if (e.code === 'KeyE') tryLightTower();
+  });
+  addEventListener('keyup', e => { keys[e.code] = false; });
+
+  let dragging = false, lastX = 0, lastY = 0;
+  canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+  addEventListener('pointerup', () => { dragging = false; });
+  addEventListener('pointermove', e => {
+    if (!dragging) return;
+    camYaw -= (e.clientX - lastX) * 0.0052;
+    camPitch = Math.min(1.25, Math.max(0.05, camPitch + (e.clientY - lastY) * 0.0042));
+    lastX = e.clientX; lastY = e.clientY;
+  });
+  addEventListener('wheel', e => {
+    camDist = Math.min(30, Math.max(6.5, camDist + Math.sign(e.deltaY) * 1.6));
+  }, { passive: true });
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+
+  const titleEl = document.getElementById('title');
+  titleEl.addEventListener('click', () => { started = true; titleEl.style.display = 'none'; });
+
+  // --- HUD -------------------------------------------------------------------
+  const towerPips = [...document.querySelectorAll('#towers span')];
+  const starEl = document.getElementById('star-count');
+  const promptEl = document.getElementById('prompt');
+  const toastEl = document.getElementById('toast');
+  let toastTimer = 0;
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.style.opacity = '1';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; }, 3400);
+  }
+
+  function nearestUnlitTower() {
+    let best = null, bestD = 9.5;
+    for (const t of towers) {
+      if (t.lit) continue;
+      const d = Math.hypot(player.pos.x - t.spot.x, player.pos.z - t.spot.z);
+      if (d < bestD) { bestD = d; best = t; }
+    }
+    return best;
+  }
+
+  function tryLightTower() {
+    const t = nearestUnlitTower();
+    if (!t || finished) return;
+    t.lit = true;
+    t.lampMat.color.set(0xffd98a);
+    t.beam.visible = true;
+    t.light.intensity = 2.2;
+    litCount += 1;
+    towerPips[litCount - 1].classList.add('lit');
+    if (litCount >= towers.length) {
+      finished = true;
+      const mins = Math.max(1, Math.round((performance.now() - startTime) / 60000));
+      toast('✦ The vale is lit ✦  ' + mins + ' min · ' + starCount + ' starfire');
+    } else {
+      toast(t.spot.name + ' is lit  ·  ' + litCount + ' of 5');
+    }
+  }
+
+  // --- minimap ---------------------------------------------------------------
+  const mapCtx = document.getElementById('minimap').getContext('2d');
+  function drawMinimap() {
+    const S = 196, half = Vale.SIZE / 2;
+    const px = x => (x / half * 0.5 + 0.5) * S;
+    const pz = z => (z / half * 0.5 + 0.5) * S;
+    mapCtx.fillStyle = '#2c4a7d';
+    mapCtx.fillRect(0, 0, S, S);
+    // island silhouette from the height field
+    const cell = 7;
+    for (let gy = 0; gy < S / cell; gy++) {
+      for (let gx = 0; gx < S / cell; gx++) {
+        const x = (gx * cell / S - 0.5) * Vale.SIZE;
+        const z = (gy * cell / S - 0.5) * Vale.SIZE;
+        const h = Vale.heightAt(x, z);
+        if (h <= Vale.WATER_Y) continue;
+        mapCtx.fillStyle = h > 31 ? '#cfd6ea' : h > 15 ? '#6d8a62' : '#4d7a4a';
+        mapCtx.fillRect(gx * cell, gy * cell, cell, cell);
+      }
+    }
+    // route
+    mapCtx.strokeStyle = 'rgba(255,196,110,0.95)';
+    mapCtx.lineWidth = 2;
+    mapCtx.setLineDash([5, 4]);
+    mapCtx.beginPath();
+    routePts.forEach((p, i) => i === 0 ? mapCtx.moveTo(px(p.x), pz(p.z)) : mapCtx.lineTo(px(p.x), pz(p.z)));
+    mapCtx.stroke();
+    mapCtx.setLineDash([]);
+    // village + great tree
+    mapCtx.fillStyle = '#fff1dc';
+    mapCtx.beginPath(); mapCtx.arc(px(Vale.VILLAGE.x), pz(Vale.VILLAGE.z), 3.4, 0, 7); mapCtx.fill();
+    mapCtx.fillStyle = '#7fd08a';
+    mapCtx.beginPath(); mapCtx.arc(px(Vale.GREAT_TREE.x), pz(Vale.GREAT_TREE.z), 3.8, 0, 7); mapCtx.fill();
+    // towers
+    towers.forEach(t => {
+      mapCtx.fillStyle = t.lit ? '#ffc46e' : '#aab2d8';
+      mapCtx.beginPath(); mapCtx.arc(px(t.spot.x), pz(t.spot.z), 4.4, 0, 7); mapCtx.fill();
+      mapCtx.strokeStyle = 'rgba(20,16,48,0.8)'; mapCtx.lineWidth = 1.2; mapCtx.stroke();
+    });
+    // player arrow
+    mapCtx.save();
+    mapCtx.translate(px(player.pos.x), pz(player.pos.z));
+    mapCtx.rotate(-player.heading + Math.PI);
+    mapCtx.fillStyle = '#ff8c42';
+    mapCtx.beginPath();
+    mapCtx.moveTo(0, -6.5); mapCtx.lineTo(4.2, 4.5); mapCtx.lineTo(-4.2, 4.5);
+    mapCtx.closePath(); mapCtx.fill();
+    mapCtx.restore();
+  }
+
+  // --- screenshot presets (real renders, staged cameras) ---------------------
+  function applyShot(name) {
+    started = true;
+    titleEl.style.display = 'none';
+    if (name === 'village') {
+      player.pos.set(2, 0, Vale.VILLAGE.z + 6);
+      player.heading = Math.PI + 0.35;
+      camYaw = 2.65; camPitch = 0.3; camDist = 15;
+    } else if (name === 'tower') {
+      const t = towers[0];
+      t.lit = true; t.lampMat.color.set(0xffd98a); t.beam.visible = true; t.light.intensity = 2.2;
+      litCount = 1; towerPips[0].classList.add('lit');
+      player.pos.set(t.spot.x + 7.5, 0, t.spot.z + 10.5);
+      player.heading = Math.PI + 0.7;
+      camYaw = 0.75; camPitch = 0.36; camDist = 17;
+    } else if (name === 'vale') {
+      // high overlook: courier on a shoulder above the village, towers beyond
+      player.pos.set(9, 0, 10);
+      player.heading = Math.PI - 0.25;
+      camYaw = 0.12; camPitch = 0.23; camDist = 20;
+    }
+    player.pos.y = Vale.heightAt(player.pos.x, player.pos.z);
+  }
+  if (shot) applyShot(shot);
+
+  // --- main loop ---------------------------------------------------------------
+  const clock = new THREE.Clock();
+  let mapTick = 0;
+
+  function step() {
+    requestAnimationFrame(step);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const t = clock.elapsedTime;
+
+    // movement, camera-relative
+    let mx = 0, mz = 0;
+    if (started) {
+      if (keys.KeyW || keys.ArrowUp) mz -= 1;
+      if (keys.KeyS || keys.ArrowDown) mz += 1;
+      if (keys.KeyA || keys.ArrowLeft) mx -= 1;
+      if (keys.KeyD || keys.ArrowRight) mx += 1;
+    }
+    const moving = mx !== 0 || mz !== 0;
+    const sprint = keys.ShiftLeft || keys.ShiftRight;
+    const speed = sprint ? 13.5 : 7.2;
+    if (moving) {
+      const len = Math.hypot(mx, mz);
+      const sin = Math.sin(camYaw), cos = Math.cos(camYaw);
+      const wx = (mx * cos - mz * sin) / len;
+      const wz = (mx * sin + mz * cos) / len;
+      // note: forward on screen is -z rotated by camYaw; align heading to travel
+      const targetHeading = Math.atan2(-wx, -wz) + Math.PI;
+      let diff = targetHeading - player.heading;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      player.heading += diff * Math.min(1, dt * 11);
+      player.pos.x += wx * speed * dt;
+      player.pos.z += wz * speed * dt;
+      const bound = Vale.SIZE * 0.47;
+      player.pos.x = Math.max(-bound, Math.min(bound, player.pos.x));
+      player.pos.z = Math.max(-bound, Math.min(bound, player.pos.z));
+    }
+    player.speedNorm += ((moving ? (sprint ? 1 : 0.55) : 0) - player.speedNorm) * Math.min(1, dt * 7);
+
+    // gravity + terrain following
+    const groundY = Math.max(Vale.heightAt(player.pos.x, player.pos.z), Vale.WATER_Y - 0.35);
+    if (started && keys.Space && player.grounded) {
+      player.velY = 8.6;
+      player.grounded = false;
+    }
+    if (!player.grounded) {
+      player.velY -= 24 * dt;
+      player.pos.y += player.velY * dt;
+      if (player.pos.y <= groundY) {
+        player.pos.y = groundY;
+        player.velY = 0;
+        player.grounded = true;
+      }
+    } else {
+      player.pos.y += (groundY - player.pos.y) * Math.min(1, dt * 14);
+    }
+
+    courier.root.position.copy(player.pos);
+    courier.root.rotation.y = player.heading;
+    courier.animate(dt, player.speedNorm, !player.grounded, t);
+
+    // starfire motes: bob, spin, collect
+    for (const mote of motes) {
+      if (mote.taken) continue;
+      mote.mesh.rotation.y += dt * 2.4;
+      mote.mesh.position.y += Math.sin(t * 2.2 + mote.phase) * dt * 0.55;
+      const d = mote.mesh.position.distanceTo(
+        new THREE.Vector3(player.pos.x, player.pos.y + 1.4, player.pos.z));
+      if (started && d < 2.1) {
+        mote.taken = true;
+        mote.mesh.visible = false;
+        starCount += 1;
+        starEl.textContent = String(starCount);
+      }
+    }
+
+    // tower prompt + beam shimmer
+    promptEl.style.display = started && nearestUnlitTower() ? 'block' : 'none';
+    towers.forEach((tw, i) => {
+      if (tw.beam.visible) tw.beam.material.opacity = 0.13 + Math.sin(t * 1.6 + i) * 0.035;
+    });
+
+    // ambient life
+    water.position.y = Vale.WATER_Y + Math.sin(t * 0.7) * 0.045;
+    fireflies.material.opacity = 0.6 + Math.sin(t * 1.9) * 0.28;
+    fireflies.rotation.y = t * 0.004;
+
+    // camera: orbit behind the courier, kept above the terrain
+    const focus = new THREE.Vector3(player.pos.x, player.pos.y + 2.1, player.pos.z);
+    const cx = focus.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
+    const cz = focus.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
+    let cy = focus.y + Math.sin(camPitch) * camDist;
+    cy = Math.max(cy, Vale.heightAt(cx, cz) + 1.6);
+    camera.position.set(cx, cy, cz);
+    camera.lookAt(focus);
+
+    mapTick += dt;
+    if (mapTick > 0.12) { mapTick = 0; drawMinimap(); }
+
+    renderer.render(scene, camera);
+  }
+  drawMinimap();
+  step();
+})();
