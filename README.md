@@ -1,4 +1,7 @@
 # Lanternfall Vale
+[![make.fun](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/c/best-open-world-game-20261224-0000)
+[![rank](https://make.fun/badge/best-open-world-game-20261224-0000/phoenix-714/lanternfall-vale/rank.svg)](https://make.fun/c/best-open-world-game-20261224-0000)
+[![reward](https://make.fun/badge/best-open-world-game-20261224-0000/phoenix-714/lanternfall-vale/reward.svg)](https://make.fun/c/best-open-world-game-20261224-0000)
 
 A complete, original open-world game that runs offline in a desktop browser
 from its own static files. At dusk in a valley of five dark lighthouses, you
