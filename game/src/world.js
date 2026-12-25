@@ -186,6 +186,7 @@ const Vale = (() => {
     const crowns = new THREE.InstancedMesh(crownG, new THREE.MeshLambertMaterial({ color: 0x3a7050 }), spots.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
     spots.forEach((t, i) => {
+      pillar(t.x, t.z, .34 * t.s, 7.6 * t.s);
       e.set(0, t.r, 0); q.setFromEuler(e);
       sc.set(t.s, t.s, t.s);
       v.set(t.x, t.h + 1.1 * t.s, t.z); m.compose(v, q, sc); trunks.setMatrixAt(i, m);
@@ -194,9 +195,17 @@ const Vale = (() => {
     scene.add(trunks, crowns);
   }
 
+  // Horizontal footprints, with a separate height for camera clearance.
+  const solids = [];
+  function pillar(x, z, radius, height) {
+    solids.push({x, z, radius, top: heightAt(x,z) + height});
+  }
+
   function house(x, z, rot, scale, wallColor) {
     const g = new THREE.Group();
     const baseY = heightAt(x, z);
+    solids.push({x, z, c: Math.cos(rot), s: Math.sin(rot),
+      w: 3 * scale, d: 2.5 * scale, top: baseY + 6.2 * scale});
     const walls = new THREE.Mesh(
       new THREE.BoxGeometry(6, 3.6, 5),
       new THREE.MeshLambertMaterial({ color: wallColor }),
@@ -237,6 +246,7 @@ const Vale = (() => {
     const well = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.9, 1.1, 10),
       new THREE.MeshLambertMaterial({ color: 0x8d8aa0 }));
     well.position.set(VILLAGE.x, heightAt(VILLAGE.x, VILLAGE.z) + 0.55, VILLAGE.z);
+    pillar(VILLAGE.x, VILLAGE.z, 1.9, 1.1);
     scene.add(well);
     const plazaLight = new THREE.PointLight(0xffb066, 1.15, 46, 1.6);
     plazaLight.position.set(VILLAGE.x, heightAt(VILLAGE.x, VILLAGE.z) + 6, VILLAGE.z);
@@ -246,6 +256,7 @@ const Vale = (() => {
   function buildGreatTree(scene) {
     const g = new THREE.Group();
     const baseY = heightAt(GREAT_TREE.x, GREAT_TREE.z);
+    pillar(GREAT_TREE.x, GREAT_TREE.z, 3.1, 18);
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 3.1, 17, 9),
       new THREE.MeshLambertMaterial({ color: 0x5d4330 }));
     trunk.position.y = 8.5;
@@ -280,6 +291,7 @@ const Vale = (() => {
   function buildLighthouse(scene, spot, index) {
     const g = new THREE.Group();
     const baseY = heightAt(spot.x, spot.z);
+    pillar(spot.x, spot.z, 2.4, 20);
     const bands = [0xf2ead8, 0xc2503e, 0xf2ead8, 0xc2503e, 0xf2ead8];
     let y = 0;
     bands.forEach((color, i) => {
@@ -397,7 +409,7 @@ const Vale = (() => {
   }
 
   return {
-    SIZE, WATER_Y, VILLAGE, TOWERS, GREAT_TREE, ROUTE_ORDER,
+    solids, SIZE, WATER_Y, VILLAGE, TOWERS, GREAT_TREE, ROUTE_ORDER,
     heightAt, routePoints,
     buildSky, buildTerrain, buildForest, buildVillage, buildGreatTree,
     buildLighthouse, buildRoute, buildStarfire, buildFireflies,

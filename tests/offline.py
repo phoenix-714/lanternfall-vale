@@ -1,0 +1,57 @@
+"""Run from repo root with Playwright, CHROME set to a Chromium executable."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os
+with sync_playwright() as w:
+    browser = w.chromium.launch(executable_path=os.getenv('CHROME'), args=['--enable-unsafe-swiftshader'])
+    page = browser.new_page(offline=True, viewport={'width': 640, 'height': 400})
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.add_init_script('window.requestAnimationFrame = cb => { window.tick = cb; return 1 }')
+    page.goto(Path('game/index.html').resolve().as_uri(), timeout=120000)
+    assert not errors, errors
+    page.mouse.click(320,200)
+    assert not page.locator('#title').is_visible()
+    print('offline title passed',flush=True)
+    # Capture a real render, then accelerate simulation by skipping GPU work.
+    page.evaluate("""() => {
+      THREE.Scene.prototype.onBeforeRender = function(r,s,c){
+        window.cam=c; window.world=this; window.renderer=r;
+      };
+      THREE.Clock.prototype.getDelta = () => .05;
+      tick();
+      window.drawFrame = renderer.render;
+      renderer.render = () => {};
+      window.cat = world.children.find(o => o.isGroup && o.position.z === 105);
+      window.key = (code,down=true) => dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code}));
+      window.framesN = n => {while(n--) tick()};
+      window.orbit = dx => {
+        scene.dispatchEvent(new PointerEvent('pointerdown',{clientX:0}));
+        dispatchEvent(new PointerEvent('pointermove',{clientX:dx}));
+        dispatchEvent(new PointerEvent('pointerup'));
+      };
+      for(let i=0;i<8;i++){
+        const prev=cat.position.clone();
+        const f=cam.getWorldDirection(new THREE.Vector3());f.y=0;f.normalize();
+        key('KeyW');tick();key('KeyW',false);
+        const v=cat.position.clone().sub(prev);v.y=0;
+        if(v.normalize().dot(f)<.999) throw Error('heading '+i);
+        orbit(-Math.PI/4/.0052);tick();
+      }
+      key('KeyW');dispatchEvent(new Event('blur'));
+      const z=cat.position.z;tick();if(cat.position.z!==z)throw Error('blur');
+      orbit(.35/.0052);key('KeyW');framesN(40);key('KeyW',false);
+      if(cat.position.z<98.5 || cat.position.z>98.6)throw Error('well '+cat.position.z);
+      // A low well should not block a raised camera. Look through a house instead.
+      const home=Vale.solids.find(o=>o.w && o.x>0);
+      orbit(-Math.atan2(home.x-cat.position.x,home.z-cat.position.z)/.0052);
+      scene.dispatchEvent(new PointerEvent('pointerdown',{clientY:100}));
+      dispatchEvent(new PointerEvent('pointermove',{clientY:0}));
+      dispatchEvent(new PointerEvent('pointerup'));
+      dispatchEvent(new WheelEvent('wheel',{deltaY:10}));
+      framesN(30);
+      if(cam.position.distanceTo(cat.position)>=Math.hypot(home.x-cat.position.x,home.z-cat.position.z))throw Error('camera');
+    }""")
+    print('8 headings, focus loss, well and camera passed',flush=True)
+    assert not errors, errors
+    browser.close()

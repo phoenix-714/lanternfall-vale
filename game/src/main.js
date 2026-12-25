@@ -54,11 +54,16 @@
   addEventListener('keydown', e => {
     keys[e.code] = true;
     if (e.code === 'Space') e.preventDefault();
-    if (e.code === 'KeyE') tryLightTower();
+    if (started && !e.repeat && e.code === 'KeyE') tryLightTower();
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
 
   let dragging = false, lastX = 0, lastY = 0;
+  addEventListener('blur', () => {
+    dragging = false;
+    for (const key in keys) keys[key] = false;
+  });
+  addEventListener('pointercancel', () => { dragging = false; });
   canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
   addEventListener('pointerup', () => { dragging = false; });
   addEventListener('pointermove', e => {
@@ -199,6 +204,31 @@
   const clock = new THREE.Clock();
   let mapTick = 0;
 
+  // Closest point on each rotated footprint. Preserve tangential motion.
+  function separate(pos, solid, margin, probe) {
+    const dx = pos.x - solid.x, dz = pos.z - solid.z;
+    if (Math.abs(dx) > 9 || Math.abs(dz) > 9) return false;
+    let x = dx, z = dz, radius = margin;
+    if (solid.radius) {
+      radius += solid.radius;
+    } else {
+      const {c, s, w, d} = solid;
+      const u = THREE.MathUtils.clamp(c * dx - s * dz, -w, w);
+      const v = THREE.MathUtils.clamp(s * dx + c * dz, -d, d);
+      x -= c * u + s * v;
+      z -= -s * u + c * v;
+    }
+    const dist = Math.hypot(x,z);
+    if (dist >= radius) return false;
+    if (!probe && dist > 1e-8) {
+      pos.x += x * (radius / dist - 1);
+      pos.z += z * (radius / dist - 1);
+    }
+    return true;
+  }
+
+  const focus = new THREE.Vector3(), probe = new THREE.Vector3();
+  let boom = camDist;
   function step() {
     requestAnimationFrame(step);
     const dt = Math.min(clock.getDelta(), 0.05);
@@ -218,16 +248,19 @@
     if (moving) {
       const len = Math.hypot(mx, mz);
       const sin = Math.sin(camYaw), cos = Math.cos(camYaw);
-      const wx = (mx * cos - mz * sin) / len;
-      const wz = (mx * sin + mz * cos) / len;
+      const wx = (mx * cos + mz * sin) / len;
+      const wz = (-mx * sin + mz * cos) / len;
       // note: forward on screen is -z rotated by camYaw; align heading to travel
       const targetHeading = Math.atan2(-wx, -wz) + Math.PI;
       let diff = targetHeading - player.heading;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       player.heading += diff * Math.min(1, dt * 11);
-      player.pos.x += wx * speed * dt;
-      player.pos.z += wz * speed * dt;
+      for (let i = 0; i < 2; i++) {
+        player.pos.x += wx * speed * dt / 2;
+        player.pos.z += wz * speed * dt / 2;
+        for (const solid of Vale.solids) separate(player.pos, solid, .62, false);
+      }
       const bound = Vale.SIZE * 0.47;
       player.pos.x = Math.max(-bound, Math.min(bound, player.pos.x));
       player.pos.z = Math.max(-bound, Math.min(bound, player.pos.z));
@@ -283,12 +316,27 @@
     fireflies.rotation.y = t * 0.004;
 
     // camera: orbit behind the courier, kept above the terrain
-    const focus = new THREE.Vector3(player.pos.x, player.pos.y + 2.1, player.pos.z);
-    const cx = focus.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
-    const cz = focus.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
-    let cy = focus.y + Math.sin(camPitch) * camDist;
-    cy = Math.max(cy, Vale.heightAt(cx, cz) + 1.6);
-    camera.position.set(cx, cy, cz);
+    focus.copy(player.pos); focus.y += 2.1;
+    const bx = Math.sin(camYaw) * Math.cos(camPitch);
+    const bz = Math.cos(camYaw) * Math.cos(camPitch);
+    const by = Math.sin(camPitch);
+    let limit = camDist;
+    if (!shot) {
+      const nearby = Vale.solids.filter(o => Math.abs(o.x-focus.x) < camDist+8 &&
+        Math.abs(o.z-focus.z) < camDist+8 && o.top > focus.y-.3);
+      for (let d = .25; d <= camDist; d += .25) {
+        probe.set(focus.x + bx*d, focus.y + by*d, focus.z + bz*d);
+        if (probe.y < Vale.heightAt(probe.x,probe.z)+.4 ||
+            nearby.some(o => probe.y < o.top+.3 && separate(probe,o,.26,true))) {
+          limit = Math.max(.25, d-.25);
+          break;
+        }
+      }
+    }
+    // Retract immediately, ease back out when the path clears.
+    boom = Math.min(limit, boom + (limit-boom) * (1-Math.exp(-8*dt)));
+    camera.position.set(focus.x + bx*boom, focus.y + by*boom, focus.z + bz*boom);
+    courier.root.visible = boom > 1.3;
     camera.lookAt(focus);
 
     mapTick += dt;
