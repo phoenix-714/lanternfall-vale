@@ -67,7 +67,7 @@
     velY: 0, heading: Math.PI, grounded: true, speedNorm: 0,
   };
   player.pos.y = Vale.heightAt(player.pos.x, player.pos.z);
-  let camYaw = 0.35, camPitch = 0.19, camDist = 13.5;
+  let camYaw = .94, camPitch = 0.19, camDist = 13.5;
   let started = false, litCount = 0, starCount = 0, finished = false;
   let elapsed = 0, delivered = false;
 
@@ -329,7 +329,7 @@
     waypoint=null;
     player.pos.set(Vale.VILLAGE.x, Vale.heightAt(0,Vale.VILLAGE.z+9), Vale.VILLAGE.z+9);
     player.velY=0;player.grounded=true;player.heading=Math.PI;
-    camYaw=.35;camPitch=.19;camDist=13.5;
+    camYaw=.94;camPitch=.19;camDist=13.5;
     checkpoint();setPaused(false);drawMinimap();
   };
   document.querySelector('#photo').onclick=()=>{

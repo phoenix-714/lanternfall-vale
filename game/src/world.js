@@ -557,9 +557,13 @@ const Vale = (() => {
     const poles = new THREE.InstancedMesh(poleG, poleM, count);
     const bulbs = new THREE.InstancedMesh(bulbG, bulbM, count);
     for (let i = 0; i < count; i++) {
-      const p = pts[i * every];
-      const side = i % 2 === 0 ? 2.6 : -2.6;
-      const x = p.x + side, z = p.z + side * 0.4;
+      // Keep the lanterns on the verge even when the trail turns.
+      const j = i * every + 4, p = pts[j];
+      const tangent = pts[j+1].clone().sub(pts[j-1]);
+      tangent.y=0;
+      tangent.normalize();
+      const side = i % 2 === 0 ? 3.4 : -3.4;
+      const x = p.x + side*tangent.z, z = p.z - side*tangent.x;
       const gy = heightAt(x, z);
       m.identity(); m.setPosition(x, gy + 1.55, z); poles.setMatrixAt(i, m);
       m.identity(); m.setPosition(x, gy + 3.25, z); bulbs.setMatrixAt(i, m);
