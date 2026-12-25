@@ -41,7 +41,8 @@ const Vale = (() => {
     const nx=Math.max(0,Math.min(1,(x+10)/101));
     const spine=-152+nx*54;
     const d=Math.hypot(x+10-101*nx,z-spine);
-    return THREE.MathUtils.smoothstep(43-d+3*Math.sin(x*.18)+2*Math.cos(z*.31),0,22);
+    const pass=THREE.MathUtils.smoothstep(32-Math.hypot(x+65,z+138),0,18);
+    return Math.max(pass,THREE.MathUtils.smoothstep(43-d+3*Math.sin(x*.18)+2*Math.cos(z*.31),0,22));
   }
   function rawHeight(x, z) {
     const d = Math.hypot(x, z) / (SIZE * 0.5);
@@ -93,6 +94,8 @@ const Vale = (() => {
         (1-THREE.MathUtils.smoothstep(x,43,67))*(1-THREE.MathUtils.smoothstep(d,5,18));
       h=THREE.MathUtils.lerp(h,5.75+(x-24)*.24,weight);
     }
+    const ridgeDistance=Math.hypot(x+65,z+138);
+    h+=12*(1-THREE.MathUtils.smoothstep(ridgeDistance,6,31));
     return h;
   }
 
@@ -233,6 +236,14 @@ const Vale = (() => {
     return water;
   }
 
+  function sidePaths(){
+    const main=routePoints();
+    return [[56,-74,0,79],[98,-65,-138,124]].map(([a,x,z,b])=>{
+      const curve=new THREE.CatmullRomCurve3([main[a],new THREE.Vector3(x,0,z),main[b]]);
+      return curve.getPoints(24).map(p=>p.setY(heightAt(p.x,p.z)));
+    });
+  }
+
   function buildForest(scene) {
     const spots = [];
     const trail = routePoints();
@@ -248,10 +259,10 @@ const Vale = (() => {
       spots.push({ x, z, h, s: 0.75 + hash2(i, 13) * 0.9, r: hash2(i, 14) * Math.PI * 2 });
     }
     // Clear the bridge approach after selection to preserve the rest of the forest.
-    const passage=returnCurve().getSpacedPoints(100);
+    const passage=returnCurve().getSpacedPoints(100).concat(...sidePaths());
     for(let i=spots.length-1;i>=0;i--){
       const t=spots[i];
-      if(passage.some(p=>Math.hypot(p.x-t.x,p.z-t.z)<3.7))spots.splice(i,1);
+      if(Math.hypot(t.x+65,t.z+138)<11||passage.some(p=>Math.hypot(p.x-t.x,p.z-t.z)<3.7))spots.splice(i,1);
     }
     const trunkG = new THREE.CylinderGeometry(0.22, 0.34, 2.2, 6);
     // One swept profile per pine. Share geometry and tint by altitude.
@@ -747,7 +758,7 @@ const Vale = (() => {
   }
 
   return {
-    solids, SIZE, WATER_Y, VILLAGE, TOWERS, GREAT_TREE, ROUTE_ORDER,
+    pillar, sidePaths, solids, SIZE, WATER_Y, VILLAGE, TOWERS, GREAT_TREE, ROUTE_ORDER,
     heightAt, routePoints, snowAt,
     buildSky, buildTerrain, buildForest, buildVillage, buildGreatTree,
     buildLighthouse, buildRoute, buildFlight, shadeLandmarks, buildStarfire, buildFireflies,

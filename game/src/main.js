@@ -55,6 +55,7 @@
   const flight = Vale.buildFlight(scene);
   Vale.shadeLandmarks(scene);
   const motes = Vale.buildStarfire(scene);
+  const gifts=makeKeepsakes(scene,tree,tr);
   const fireflies = Vale.buildFireflies(scene);
 
   const courier = buildCourier();
@@ -176,13 +177,13 @@
   }
   function snapshot() {
     return {
-      format:saveKey, lights:towers.map(t=>t.lit), stars:motes.map(m=>m.taken),
+      format:saveKey, gifts:gifts.flags(), lights:towers.map(t=>t.lit), stars:motes.map(m=>m.taken),
       x:player.pos.x,z:player.pos.z,yaw:camYaw,elapsed,low,delivered,calm
     };
   }
   function validSave(data) {
     const flags=(a,n)=>Array.isArray(a) && a.length===n && a.every(f=>typeof f==='boolean');
-    return data && flags(data.lights,towers.length) && flags(data.stars,motes.length) &&
+    return data && (data.gifts===undefined||flags(data.gifts,2)) && flags(data.lights,towers.length) && flags(data.stars,motes.length) &&
       [data.x,data.z,data.yaw,data.elapsed].every(Number.isFinite) &&
       Math.max(Math.abs(data.x),Math.abs(data.z))<=Vale.SIZE*.47 &&
       Math.abs(data.yaw)<1e7 && data.elapsed>=0 && data.elapsed<1e9;
@@ -276,6 +277,7 @@
     }
   };
   function restore(data) {
+    gifts.restore(data.gifts);
     camYaw=data.yaw;
     elapsed=data.elapsed;
     setQuality(data.low===true);
@@ -522,6 +524,14 @@
     } else {
       mapCtx.drawImage(atlas,0,0);
     }
+    for(const item of gifts.items){
+      mapCtx.strokeStyle=item.found?'#ffe398':'#8ff6eb';
+      mapCtx.lineWidth=1;
+      mapCtx.beginPath();
+      item.points.forEach((p,j)=>j?mapCtx.lineTo(px(p.x),pz(p.z)):mapCtx.moveTo(px(p.x),pz(p.z)));
+      mapCtx.stroke();
+      mapCtx.strokeRect(px(item.center.x)-2,pz(item.center.z)-2,4,4);
+    }
     // towers
     towers.forEach(t => {
       mapCtx.fillStyle = t.lit ? '#ffc46e' : '#aab2d8';
@@ -750,6 +760,8 @@
       }
     }
 
+    const message=started&&gifts.update(player.pos,t,low);
+    if(message){toast(message);checkpoint();}
     courier.lanternLight.intensity *= 1 + starCount / 10;
 
     // tower prompt + beam shimmer

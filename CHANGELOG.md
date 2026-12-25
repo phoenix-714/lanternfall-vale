@@ -83,3 +83,6 @@ M 打开地图，七处地标可设为临时目的地。验证改道巨树、恢
 
 ## R29 暮色投影
 村屋、井、巨树和五塔的地面色按光照方向预先计算。测试命令 CHROME=/tmp/chromium python tests/tour.py /tmp/vale-tour，检查十处画面，完整路线 16 星火、5 塔、送信通过。playtest/comparison/index.html 收录阶段对比。
+
+## R30 山谷的两份礼物
+松果亭与月牙岭是可绕回主线的两处支路。发现后巨树会挂上来自信中的松果和红果。旧存档默认为未发现。SIDES=1 CHROME=/tmp/chromium python tests/tour.py /tmp/post-tour 通过两条支路及投递，14 颗星火。截图收起短时通知以方便比较。

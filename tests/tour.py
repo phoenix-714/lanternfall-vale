@@ -29,6 +29,12 @@ with sync_playwright() as w:
         dispatchEvent(new PointerEvent('pointerup'));
       };
       const pts=Vale.routePoints(),pos=cat.position;
+      const stops=Vale.ROUTE_ORDER.slice(1).map((_,j)=>pts[44*(j+1)]);
+      window.detours=()=>{
+        const [a,b]=Vale.sidePaths();
+        pts.splice(98,27,...b);
+        pts.splice(56,24,...a);
+      };
       let yaw=Math.atan2(cam.position.x-pos.x,cam.position.z-pos.z),i=0;
       window.goTo=stop=>{
         key('KeyW');key('ShiftLeft');
@@ -40,7 +46,7 @@ with sync_playwright() as w:
             orbit((yaw-aim)/.0052);yaw=aim;tick();
             if(++n>40)throw Error('trail blocked '+i);
           }
-          if(i && i%44===0){key('KeyE');key('KeyE',false)}
+          if(stops.includes(q)){key('KeyE');key('KeyE',false)}
         }
         key('ShiftLeft',false);key('KeyW',false);framesN(6);
       };
@@ -51,12 +57,18 @@ with sync_playwright() as w:
           return [document.querySelector('#target').textContent,document.querySelector('#star-count').textContent,
             document.querySelectorAll('#towers .lit').length,Math.round(cam.position.distanceTo(cat.position))]
         }"""),flush=True)
+        p.evaluate("document.querySelector('#toast').style.transition='none'; document.querySelector('#toast').style.opacity=0")
         p.screenshot(path=out/(name+'.jpg'),quality=88)
     shot('start')
-    for stop in [18,36,44,76,132,170,220]:
+    sides=os.getenv("SIDES")
+    if sides:
+        p.evaluate("detours()")
+    for stop in ([62,68,105,111,219] if sides else [18,36,44,76,132,170,220]):
         p.evaluate('n=>goTo(n)',stop)
         shot('path'+str(stop))
     assert p.locator('#towers .lit').count()==5
+    if sides:
+        assert p.evaluate("JSON.parse(localStorage.getItem('lanternfall.vale.journey.v1')).gifts")==[True,True]
     journey=Path('tests/journey.js').read_text()
     p.evaluate(journey[:journey.index('  walk(Brook.bridge')] + """
       const stars=world.children.filter(o=>o.geometry?.type==='OctahedronGeometry' && o.geometry.parameters.radius===.42);
