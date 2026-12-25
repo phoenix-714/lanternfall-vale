@@ -83,7 +83,7 @@
     grounded: true, swimming: false, speedNorm: 0, lean: 0,
     lanternRaised: false, lanternTimer: 0,
   };
-  player.pos.y = LV.heightAt(player.pos.x, player.pos.z);
+  player.pos.y = LV.groundAt(player.pos.x, player.pos.z);
   const cam = { yaw: player.heading + Math.PI, pitch: 0.34, dist: 15 };
   let snapView=false;
   let playing = false, paused = false, photo = false;
@@ -430,7 +430,7 @@
     LV.importSave(file, (data) => {
       if (!data) { toast(T().badSave); return; }
       Object.assign(state, data);
-      player.pos.set(state.pos.x, LV.heightAt(state.pos.x, state.pos.z), state.pos.z);
+      player.pos.set(state.pos.x, LV.groundAt(state.pos.x, state.pos.z), state.pos.z);
       starViews.forEach((v, i) => { v.visible = !state.starfire[i]; });
       applyProgress(); refreshText(); persist();
       toast(T().loaded);
@@ -505,10 +505,6 @@
     const len = Math.hypot(ix, iz);
     const moving = len > 0.12;
     const run = keys.ShiftLeft || keys.ShiftRight || LV.Touch.run;
-    const groundH = LV.heightAt(player.pos.x, player.pos.z);
-    const inWater = groundH < LV.WATER_Y - 0.55;
-    if (inWater && !player.swimming) LV.Audio.splash();
-    player.swimming = inWater;
     const speed = (player.swimming ? 5.2 : run ? 13.5 : 8.2) * Math.min(1, len);
     if (moving) {
       const ang = Math.atan2(-ix, -iz) + cam.yaw + Math.PI;
@@ -522,7 +518,7 @@
       for (let s = 0; s < steps; s++) {
         const nx = player.pos.x + Math.sin(player.heading) * speed * dt / steps;
         const nz = player.pos.z + Math.cos(player.heading) * speed * dt / steps;
-        const nh = LV.heightAt(nx, nz);
+        const nh = LV.groundAt(nx, nz);
         if (nh - player.pos.y < 2.6 || !player.grounded) {
           player.pos.x = THREE.MathUtils.clamp(nx, -178, 178);
           player.pos.z = THREE.MathUtils.clamp(nz, -178, 178);
@@ -537,7 +533,15 @@
       player.speedNorm = Math.min(pace, player.speedNorm + dt * 6);
     }
     // Gravity, jumping, swimming buoyancy.
-    const floorY = player.swimming ? LV.WATER_Y - 0.35 : groundH;
+    // Query after movement, so jumping over a bank and stepping onto the
+    // bridge switch modes on the same frame as the player's actual crossing.
+    const groundH = LV.groundAt(player.pos.x, player.pos.z);
+    const waterY = LV.waterAt(player.pos.x, player.pos.z);
+    const deep = groundH < waterY - 0.55;
+    const inWater = deep && player.pos.y <= waterY + 0.1;
+    if (inWater && !player.swimming) LV.Audio.splash();
+    player.swimming = inWater;
+    const floorY = deep ? waterY - 0.35 : groundH;
     const jump = keys.Space || LV.Touch.jump || LV.Touch.queued;
     LV.Touch.queued=false;
     if (jump && player.grounded && !player.swimming) {

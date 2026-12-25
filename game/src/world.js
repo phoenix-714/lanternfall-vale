@@ -53,10 +53,15 @@
       + Math.sin((x + z) * 0.052) * 1.1;
   }
 
-  // The brook carves a shallow channel past the Great Tree to the lake.
+  // Keep the brook on the same course as the paper map.
+  const brookX = z => 26 + Math.sin(z * 0.02) * 14 - z * 0.28;
+  const brookStart = -66, brookEnd = 78, sectionLength = 3, halfWidth = 8;
+  const lakeRadius = LV.LAKE.r + 4, lakeSides = 40;
+  const slice = 2 * Math.PI / lakeSides;
+  const apothem = lakeRadius * Math.cos(slice / 2);
+  LV.WATER_Y = 0.4;
   function brookDist(x, z) {
-    const cx = 26 + Math.sin(z * 0.02) * 14 - z * 0.28;
-    return Math.abs(x - cx);
+    return Math.abs(x - brookX(z));
   }
   LV.brookDist = brookDist;
 
@@ -77,14 +82,56 @@
     for (const b of LV.BEACONS) flat(b.x, b.z, 20, 5 + Math.max(0, -b.z) * 0.05);
     for (const b of LV.BRANCHES) flat(b.x, b.z, 17, 4.2);
     // Lake basin and brook channel dip below the water line.
-    const lakeK = 1 - smoothstep(LV.LAKE.r * 0.5, LV.LAKE.r, Math.hypot(x - LV.LAKE.x, z - LV.LAKE.z));
+    const lakeD = Math.hypot(x - LV.LAKE.x, z - LV.LAKE.z);
+    const lakeK = 1 - smoothstep(LV.LAKE.r * 0.5, LV.LAKE.r, lakeD);
     h = h * (1 - lakeK) + (-2.6) * lakeK;
-    const brookK = (1 - smoothstep(2.5, 9, brookDist(x, z))) * smoothstep(96, 60, z);
-    h -= brookK * 2.4;
+    // A raised bank buries the disc edge even where the western valley is low.
+    const shore = smoothstep(lakeRadius - 12, lakeRadius - 3, lakeD)
+      * (1 - smoothstep(lakeRadius + 1, lakeRadius + 13, lakeD));
+    h += Math.max(0, LV.WATER_Y + 0.9 - h) * shore;
+    const course = smoothstep(brookStart - 4, brookStart + 6, z)
+      * (1 - smoothstep(brookEnd - 6, brookEnd + 4, z));
+    h -= (1 - smoothstep(1.1, 7.45, brookDist(x, z))) * course * 2.4;
     return h;
   }
   LV.heightAt = heightAt;
-  LV.WATER_Y = 0.4;
+
+  // Render and query the same cross sections. The water follows the bed instead
+  // of extending the lake's elevation to every low point in the valley.
+  const sections = [];
+  for (let z = brookStart; z <= brookEnd; z += sectionLength) {
+    const x = brookX(z);
+    const fade = smoothstep(0, 8, Math.min(z - brookStart, brookEnd - z));
+    sections.push({ x, z, y: heightAt(x, z) + 2.7 * fade - 1.5 });
+  }
+  LV.waterAt = function (x, z) {
+    const dx = x - LV.LAKE.x, dz = z - LV.LAKE.z;
+    const r2 = dx * dx + dz * dz;
+    if (r2 <= apothem * apothem) return LV.WATER_Y;
+    if (r2 <= lakeRadius * lakeRadius) {
+      const normal = (Math.floor(Math.atan2(dz, dx) / slice) + 0.5) * slice;
+      if (dx * Math.cos(normal) + dz * Math.sin(normal) <= apothem) return LV.WATER_Y;
+    }
+    if (z < brookStart || z > brookEnd) return -Infinity;
+    const row = (z - brookStart) / sectionLength;
+    const i = Math.min(Math.floor(row), sections.length - 2);
+    const a = sections[i], b = sections[i + 1], t = row - i;
+    if (Math.abs(x - (a.x + (b.x - a.x) * t)) > halfWidth) return -Infinity;
+    return a.y + (b.y - a.y) * t;
+  };
+
+  const bridgeZ = -2, bridgeX = brookX(bridgeZ), bridgeYaw = 0.5;
+  const bridgeY = heightAt(bridgeX, bridgeZ) + 1.55;
+  const arch = dx => Math.cos(dx / 11 * Math.PI) * 1.1;
+  LV.groundAt = function (x, z) {
+    const h = heightAt(x, z);
+    const dx = x - bridgeX, dz = z - bridgeZ;
+    if (dx * dx + dz * dz > 40) return h;
+    const u = dx * Math.cos(bridgeYaw) - dz * Math.sin(bridgeYaw);
+    const v = dx * Math.sin(bridgeYaw) + dz * Math.cos(bridgeYaw);
+    if (Math.abs(u) > 6.05 || Math.abs(v) > 1.7) return h;
+    return Math.max(h, bridgeY + arch(u) + 0.11);
+  };
 
   // Thirty starfire motes strung along the courier routes.
   LV.STARFIRE = [];
@@ -102,7 +149,7 @@
       const dist = 9 + rand() * 22;
       const x = a[0] + Math.cos(ang) * dist;
       const z = a[1] + Math.sin(ang) * dist;
-      LV.STARFIRE.push({ x, z, y: Math.max(LV.WATER_Y, heightAt(x, z)) + 1.6 });
+      LV.STARFIRE.push({ x, z, y: Math.max(LV.waterAt(x, z), LV.groundAt(x, z)) + 1.6 });
     }
   })();
 
@@ -241,19 +288,21 @@
     const mat = new THREE.MeshPhongMaterial({
       color: 0x2a6f9e, transparent: true, opacity: 0.78,
       shininess: 140, specular: 0xffd9a0 });
-    const lake = new THREE.Mesh(new THREE.CircleGeometry(LV.LAKE.r + 4, 40), mat);
+    const lake = new THREE.Mesh(new THREE.CircleGeometry(lakeRadius, lakeSides), mat);
     lake.rotation.x = -Math.PI / 2;
     lake.position.set(LV.LAKE.x, LV.WATER_Y, LV.LAKE.z);
     group.add(lake);
-    // Brook ribbon following the carved channel.
-    const pts = [];
-    for (let z = 78; z >= -70; z -= 6) {
-      const cx = 26 + Math.sin(z * 0.02) * 14 - z * 0.28;
-      pts.push(new THREE.Vector3(cx, LV.WATER_Y + 0.55, z));
+    const vertices = [], indices = [];
+    for (const {x, y, z} of sections) {
+      const i = vertices.length / 3;
+      vertices.push(x - halfWidth, y, z, x + halfWidth, y, z);
+      if (i) indices.push(i - 2, i, i - 1, i - 1, i, i + 1);
     }
-    const curve = new THREE.CatmullRomCurve3(pts);
-    const brook = new THREE.Mesh(new THREE.TubeGeometry(curve, 60, 2.6, 6, false), mat);
-    brook.scale.y = 0.22;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const brook = new THREE.Mesh(geo, mat);
     group.add(brook);
     group.name = "water";
     group.userData.mat = mat;
@@ -658,21 +707,19 @@
   function buildBridgeAndLamps(light) {
     const g = new THREE.Group();
     // Wooden arch bridge over the brook near the Great Tree.
-    const bz = -2;
-    const bx = 26 + Math.sin(bz * 0.02) * 14 - bz * 0.28;
     const bridge = new THREE.Group();
-    bridge.position.set(bx, heightAt(bx, bz) + 1.1, bz);
-    bridge.rotation.y = 0.5;
+    bridge.position.set(bridgeX, bridgeY, bridgeZ);
+    bridge.rotation.y = bridgeYaw;
     for (let i = 0; i < 9; i++) {
       const t = (i / 8 - 0.5) * 11;
-      const plank = box(1.15, 0.22, 3.4, M.wood, t, Math.cos(t / 11 * Math.PI) * 1.1, 0);
+      const plank = box(1.15, 0.22, 3.4, M.wood, t, arch(t), 0);
       plank.rotation.z = -Math.sin(t / 11 * Math.PI) * 0.32;
       bridge.add(plank);
     }
     for (const side of [-1.6, 1.6]) {
       for (let i = 0; i < 6; i++) {
         const t = (i / 5 - 0.5) * 10.4;
-        bridge.add(box(0.16, 1.1, 0.16, M.woodDark, t, Math.cos(t / 11 * Math.PI) * 1.1 + 0.6, side));
+        bridge.add(box(0.16, 1.1, 0.16, M.woodDark, t, arch(t) + 0.6, side));
       }
     }
     g.add(bridge);
@@ -691,10 +738,20 @@
         const x = a.x + (b.x - a.x) * t + Math.sin(t * 9) * 2.2;
         const z = a.z + (b.z - a.z) * t;
         const lamp = new THREE.Group();
-        lamp.position.set(x, heightAt(x, z), z);
-        lamp.add(box(0.18, 2.3, 0.18, M.woodDark, 0, 1.15, 0));
+        const water = LV.waterAt(x, z), ground = heightAt(x, z);
+        const floating = water > ground + 0.45;
+        lamp.position.set(x, floating ? water : ground, z);
+        if (floating) {
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.39, 0.24, 8), M.wood);
+          base.position.y = 0.025;
+          lamp.add(base);
+        } else {
+          lamp.add(box(0.18, 2.3, 0.18, M.woodDark, 0, 1.15, 0));
+        }
         const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.34, 9, 7), lampMat);
-        bulb.position.y = 2.5; lamp.add(bulb);
+        bulb.userData.floating = floating;
+        bulb.position.y = floating ? 0.58 : 2.5;
+        lamp.add(bulb);
         LV.trailLamps.push(bulb);
         g.add(lamp);
       }
@@ -716,15 +773,19 @@
     LV.trailLamps.forEach((bulb,i)=>{
       const {x,y,z}=bulb.parent.position;
       bulb.scale.set(.92,1.34,.92);
-      coords.push(x,y+2.5,z);
-      pose.position.set(x,y+2.96,z);
+      const center = y + bulb.position.y;
+      coords.push(x,center,z);
+      pose.position.set(x,center+.46,z);
       pose.rotation.set(0,0,0);pose.updateMatrix();
       cap.setMatrixAt(i*2,pose.matrix);
-      pose.position.y=y+2.09;pose.scale.set(.61,.55,.61);
+      pose.position.y=center-.41;pose.scale.set(.61,.55,.61);
       pose.rotation.z=Math.PI;pose.updateMatrix();
       cap.setMatrixAt(i*2+1,pose.matrix);
-      pose.scale.setScalar(1);pose.position.y=y+.095;
-      const normal=new THREE.Vector3(heightAt(x-1,z)-heightAt(x+1,z),2,heightAt(x,z-1)-heightAt(x,z+1));
+      const floating=bulb.userData.floating;
+      pose.scale.setScalar(floating ? .72 : 1);
+      pose.position.y=y+(floating ? .025 : .095);
+      const surface=floating ? LV.waterAt : heightAt;
+      const normal=new THREE.Vector3(surface(x-1,z)-surface(x+1,z),2,surface(x,z-1)-surface(x,z+1));
       pose.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal.normalize());
       pose.updateMatrix();pools.setMatrixAt(i,pose.matrix);
     });

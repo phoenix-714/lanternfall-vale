@@ -1,6 +1,6 @@
 """Play the offline courier journey by keyboard, without moving the player by script.
 
-Run CHROME=/path/to/chromium python checks/walk.py [game/index.html] [--shots DIR].
+Run CHROME=/path/to/chromium python checks/walk.py [game/index.html] [--shots DIR] [--light].
 Playwright sends real keyboard events. A controlled 20 Hz simulation skips GPU
 draws between checks. Positions, landmarks and progress are read only. Native
 letter timers still run on wall time.
@@ -14,6 +14,7 @@ from playwright.sync_api import sync_playwright
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("entry", nargs="?", type=Path, default=Path("game/index.html"))
 parser.add_argument("--shots", type=Path, help="Save actual rendered checkpoints")
+parser.add_argument("--light", action="store_true", help="Switch to light graphics in the pause menu")
 args = parser.parse_args()
 if args.shots:
     args.shots.mkdir(parents=True, exist_ok=True)
@@ -34,14 +35,26 @@ def play(page):
     assert page.locator("#btnStart").is_visible()
     page.locator("#btnStart").focus()
     page.keyboard.press("Enter")
+    if args.light:
+        page.keyboard.press("Escape")
+        page.locator("#btnQuality").focus()
+        with page.expect_navigation():
+            page.keyboard.press("Enter")
+        page.locator("#btnContinue").focus()
+        page.keyboard.press("Enter")
+        assert page.evaluate("__lanternfall.state.light")
     assert not page.locator("#title").is_visible(), "Start button did not dismiss title"
     page.evaluate("""() => {
-      let now = performance.now(), renderer;
-      THREE.Scene.prototype.onBeforeRender = r => {renderer = r};
+      let now = performance.now(), renderer, scene;
+      THREE.Scene.prototype.onBeforeRender = (r, s) => {renderer = r;scene = s};
       drawNext(now += 50);
       const draw = renderer.render;
       const {player, state} = window.__lanternfall;
       const position = () => [player.pos.x, player.pos.z];
+      // Check actual rendered water independently of the simulation's height queries.
+      const water = scene.getObjectByName("water");
+      const ray = new THREE.Raycaster();
+      ray.ray.direction.set(0,-1,0);
       const stats = {frames: 0, metres: 0, swimming: 0, airborne: 0};
       window.tour = {
         stats, position,
@@ -54,7 +67,14 @@ def play(page):
             if (!(d < 1.0)) throw Error("Invalid step " + d);
             stats.metres += d;
             stats.frames++;
-            if(player.swimming) stats.swimming++;
+            if (player.swimming) {
+              stats.swimming++;
+              const {x,z} = player.pos;
+              ray.ray.origin.set(x,90,z);
+              const hit = ray.intersectObject(water,true)[0];
+              if (!hit || Math.abs(hit.point.y-LV.waterAt(x,z)) > 0.001)
+                throw Error("Swimming off the water mesh " + [x,z]);
+            }
             if(!player.grounded) stats.airborne++;
           }
           return position();
@@ -123,6 +143,17 @@ def play(page):
     page.keyboard.press("Escape")
     assert not page.locator("#atlasOverlay").is_visible()
 
+    def check_water(x, z, swimming, name):
+        walk({"x": x, "z": z}, 0.85)
+        assert page.evaluate("__lanternfall.player.swimming") == swimming, name
+        if not swimming:
+            assert page.evaluate("""() => {
+                const p = __lanternfall.player.pos;
+                return Math.abs(p.y-LV.groundAt(p.x,p.z)) < 0.02;
+            }"""), name
+        checkpoint(name)
+
+    check_water(-62, 62, True, "lake")
     # Traverse the valley clockwise. Assign nearby starfire to each leg to
     # reduce backtracking; the simulation alone awards the pickups.
     route = [beacons[0], branches[0], beacons[1], beacons[2], beacons[3],
@@ -133,6 +164,16 @@ def play(page):
             return math.hypot(route[k]["x"] - spark["x"], route[k]["z"] - spark["z"])
         clusters[min(range(len(route)), key=distance)].append(i)
     for goal, cluster in zip(route, clusters):
+        if goal is beacons[2]:
+            check_water(-48, -82, False, "dry-valley")
+            page.keyboard.down("Space")
+            assert page.evaluate("tour.run(2); !__lanternfall.player.grounded")
+            page.keyboard.up("Space")
+            page.evaluate("tour.run(16)")
+        if goal is tree:
+            check_water(26, 12, True, "brook")
+            check_water(26, -2, False, "bridge")
+            assert page.evaluate("__lanternfall.player.pos.y > LV.waterAt(26,-2)")
         while cluster:
             x, z = page.evaluate("tour.position()")
             i = min(cluster, key=lambda j: math.hypot(sparks[j]["x"]-x, sparks[j]["z"]-z))
