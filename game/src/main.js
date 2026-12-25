@@ -14,7 +14,13 @@
   const towerName=spot=>tr(spot.name,['西岸灯塔','烬角灯塔','松落灯塔','雪冠灯塔','北辰灯塔'][Vale.TOWERS.indexOf(spot)]);
 
   const canvas = document.getElementById('scene');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  let renderer;
+  try {
+    renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+  } catch (error) {
+    launchNotice('graphics');
+    return;
+  }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -303,6 +309,7 @@
     clock.getDelta();
     started=true;
     titleEl.style.display='none';
+    document.body.classList.remove('intro');
     checkpoint();
     drawMinimap();
   });
@@ -533,6 +540,7 @@
   function applyShot(name) {
     started = true;
     titleEl.style.display = 'none';
+    document.body.classList.remove('intro');
     if (name === 'snow') {
       player.pos.set(85,0,-75);
       player.heading=Math.PI;
@@ -618,6 +626,10 @@
       }
   }
   let titlePainted=false;
+  canvas.addEventListener('webglcontextlost',()=>{
+    if(started && !paused && !shot)setPaused(true);
+  });
+  canvas.addEventListener('webglcontextrestored',()=>{titlePainted=false;});
   function step() {
     requestAnimationFrame(step);
     if(paused || (!started && titlePainted)) return;
@@ -778,4 +790,5 @@
   }
   drawMinimap();
   step();
+  window.valeReady=true;
 })();

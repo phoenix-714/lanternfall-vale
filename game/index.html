@@ -86,10 +86,31 @@
   #pause {align-content:safe center}
   #pause h2 {margin:0}
   @media(max-height:500px){#pause button{padding:5px 10px}}
+  #diagnostic {position:fixed;inset:0;z-index:99;background:#1b1a35;color:#fff2cd;display:grid;place-content:center;text-align:center;padding:25px;line-height:1.7}
+  #diagnostic[hidden] {display:none}
+  #diagnostic p {max-width:36em}
+  #diagnostic button {margin:auto;border-radius:20px;color:#ffdfa3;background:#302945;border:1px solid #cf995b;padding:9px 24px;font:inherit;cursor:pointer}
+  #title {background:radial-gradient(ellipse at 50% 80%,rgba(255,140,60,.08),rgba(12,14,38,.68) 75%)}
+  #title > h1, #title > p {text-align:center}
+  #title > p {background:#1814346b;border-radius:22px;padding:6px 16px}
+  #title .keys {background:#15153099;padding:7px 14px;border-radius:15px}
+  body.intro .hud {visibility:hidden}
+  @media (max-height:500px) {
+    #title h1 {font-size:clamp(26px,8vh,40px)}
+    #title p {font-size:14px;margin-bottom:9px}
+    #title .keys {margin-top:9px;font-size:12px}
+    #title .go, #restart {font-size:13px;padding:7px 22px}
+    #title {overflow:auto;justify-content:safe center;padding:40px 5px 8px}
+  }
 </style>
 </head>
-<body>
+<body class="intro">
 <canvas id="scene"></canvas>
+<noscript>请在支持 JavaScript 的桌面浏览器中打开游戏。Please enable JavaScript to play.</noscript>
+<section id="diagnostic" role="alert" hidden>
+  <h2>Lanternfall Vale</h2><p></p>
+  <button type="button" onclick="location.reload()">重试 · Retry</button>
+</section>
 
 <div class="hud" id="quest">
   <h1>LANTERNFALL VALE</h1>
@@ -135,6 +156,38 @@
   <button id="export">Export save</button>
   <button id="quality">Graphics · Full</button>
 </div>
+<script>
+  // This bootstrap does not depend on Three.js or any external script.
+  const launchNotice = (() => {
+    const panel=document.querySelector('#diagnostic');
+    let cause='';
+    function show(type) {
+      if(cause==='file' || cause==='graphics')return;
+      cause=type;
+      const hints={
+        file:['游戏文件不完整。请先完整解压 ZIP，保留 game 内的 src 和 vendor 文件夹，再打开 game/index.html。',
+          'Extract the full ZIP, keep src and vendor inside game, then reopen game/index.html.'],
+        graphics:['无法启动 WebGL。请在桌面浏览器中启用硬件加速，重启浏览器后重试。',
+          'WebGL could not start. Enable hardware acceleration and restart your desktop browser.'],
+        lost:['图形连接中断，正在等待恢复。','Graphics context lost. Waiting for recovery.'],
+        launch:['游戏未能启动。请完整解压后使用新版桌面浏览器重试。',
+          'Startup failed. Extract the entire archive and try a recent desktop browser.']
+      };
+      panel.querySelector('p').textContent=hints[type][navigator.language.startsWith('zh')?0:1];
+      panel.hidden=false;
+    }
+    addEventListener('error',e=>{
+      if(e.target instanceof HTMLScriptElement)show('file');
+      else if(!window.valeReady)show('launch');
+    },true);
+    const sceneCanvas=document.querySelector('#scene');
+    sceneCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();show('lost');});
+    sceneCanvas.addEventListener('webglcontextrestored',()=>{
+      if(cause==='lost'){cause='';panel.hidden=true;}
+    });
+    return show;
+  })();
+</script>
 <script src="./vendor/three.min.js"></script>
 <script src="./src/brook.js"></script>
 <script src="./src/world.js"></script>
