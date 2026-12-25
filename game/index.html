@@ -1,294 +1,174 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lanternfall Vale</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Lanternfall Vale / 灯落谷</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #1a2340; font-family: Georgia, 'Times New Roman', serif; }
-  body.photo .hud { display:none !important }
-  #scene { position: fixed; inset: 0; display: block; }
-  .hud { position: fixed; color: #fff7e6; text-shadow: 0 1px 6px rgba(10,10,40,.85); pointer-events: none; z-index: 5; }
-  #quest { top: 18px; left: 18px; background: rgba(24,20,52,.62); border: 1px solid rgba(255,196,110,.55);
-           border-radius: 12px; padding: 12px 16px 11px; max-width: 320px; }
-  #quest h1 { margin: 0 0 3px; font-size: 21px; letter-spacing: .06em; color: #ffd9a0; font-weight: 600; }
-  #quest .sub { font-size: 12.5px; opacity: .85; margin-bottom: 8px; font-style: italic; }
-  #quest .task { font-size: 15px; line-height: 1.35; }
-  #quest .task b { color: #ffca7a; }
-  #towers { margin-top: 7px; font-size: 17px; letter-spacing: .35em; color: #8d94b8; }
-  #towers .lit { color: #ffc46e; text-shadow: 0 0 9px #ff9d3c; }
-  #stars { top: 18px; right: 18px; text-align: right; font-size: 16px;
-           background: rgba(24,20,52,.55); border: 1px solid rgba(255,196,110,.4); border-radius: 12px; padding: 9px 14px; }
-  #stars .n { color: #ffe08a; font-size: 20px; }
-  #compass { top: 16px; left: 50%; transform: translateX(-50%); font-size: 14px; letter-spacing: .5em; opacity: .92; }
-  #minimap-wrap { right: 18px; bottom: 18px; background: rgba(24,20,52,.62); border: 1px solid rgba(255,196,110,.55);
-                  border-radius: 14px; padding: 8px; }
-  #minimap { display: block; border-radius: 9px; }
-  #minimap-wrap .cap { text-align: center; font-size: 11.5px; letter-spacing: .22em; margin-top: 5px; color: #ffd9a0; }
-  #hint { left: 18px; bottom: 16px; font-size: 13px; line-height: 1.55; opacity: .94;
-          background: rgba(24,20,52,.5); border-radius: 10px; padding: 8px 12px; }
-  #hint b { color: #ffca7a; font-weight: 600; }
-  #prompt { left: 50%; bottom: 15%; transform: translateX(-50%); font-size: 18px; display: none;
-            background: rgba(24,20,52,.72); border: 1px solid rgba(255,196,110,.7); border-radius: 999px; padding: 9px 20px; }
-  #prompt b { color: #ffca7a; }
-  #toast { left: 50%; top: 22%; transform: translateX(-50%); font-size: 30px; letter-spacing: .08em; color: #ffe3ae;
-           opacity: 0; transition: opacity .6s; text-align: center; }
-  #title { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center;
-           background: radial-gradient(ellipse at 50% 72%, rgba(255,140,60,.20), rgba(12,14,38,.55) 70%); color: #fff7e6; cursor: pointer; }
-  #title h1 { font-size: 64px; margin: 0; letter-spacing: .1em; color: #ffe3ae; text-shadow: 0 3px 26px rgba(255,140,50,.55); font-weight: 600; }
-  #title p { font-size: 18px; font-style: italic; opacity: .92; margin: 10px 0 26px; text-shadow: 0 1px 8px #000; }
-  #language {position:absolute;right:16px;top:16px;padding:8px 15px;letter-spacing:normal}
-  #import, #language, #title .go, #pause button, #restart { cursor:pointer; color:#ffe3ae; font-family:inherit;
- font-size: 16px; letter-spacing: .3em; border: 1px solid rgba(255,196,110,.8); border-radius: 999px;
-               padding: 11px 30px 11px 34px; background: rgba(24,20,52,.55); }
-  #title .keys { margin-top: 22px; font-size: 13.5px; opacity: .9; text-shadow: 0 1px 6px #000; }
-  #title #import,#title #language {font-size:14px;letter-spacing:.04em;padding:7px 14px}
-  #title #import {position:absolute;top:16px;left:16px}
-  #save-info {margin-top:10px;font-size:14px}
-  #pause {position:fixed;inset:0;background:#141531bf;color:#fff4dc;z-index:10;text-align:center;display:grid;place-content:center;gap:clamp(5px,2vh,14px);overflow:auto}
-  #pause[hidden], #restart[hidden] {display:none}
-  #recover {cursor:pointer;background:#191933cc;color:#fff0ce;border:1px solid #ffdb88;border-radius:12px;margin-top:8px;padding:5px 12px}
-  #restart {margin-top:12px;font-size:12px;letter-spacing:.12em}
-  #pause button {font-size:14px;letter-spacing:.1em}
-  button:hover,button:focus-visible {box-shadow:0 0 16px #ffbd64aa}
-  #target {color:#ffe3ae; margin-top:6px; font-size:14px}
-  #toast {font-size:clamp(16px,2vw,26px); top:13%; max-width:48vw; background:#171432b8; border-radius:16px; padding:10px 16px}
-  #compass {background:#17143299; padding:6px 12px; border-radius:20px; letter-spacing:.16em}
-  @media(max-width:950px), (max-height:610px) {
-    #quest {max-width:210px; padding:8px; left:8px; top:8px}
-    #quest h1 {font-size:15px}
-    #quest .sub, #hint, #quest .task {display:none}
-    #minimap {width:125px;height:125px}
-    #minimap-wrap {right:8px;bottom:8px}
-    #minimap-wrap .cap {font-size:9px}
-    #stars {right:8px; top:8px;font-size:13px}
-    #title h1 {font-size:6vw}
-    #title {text-align:center}
-    #prompt {font-size:14px;max-width:35vw}
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #10182e;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; color: #fff7e6; }
+  #scene { position: fixed; inset: 0; display: block; touch-action: none; }
+  .panel { background: rgba(16, 22, 44, .72); border: 1px solid rgba(255, 214, 150, .35);
+    border-radius: 14px; backdrop-filter: blur(6px); box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  #quest { position: absolute; top: 14px; left: 14px; padding: 12px 16px; max-width: 340px; }
+  #quest h2 { font-size: 15px; letter-spacing: .12em; color: #ffd696; margin-bottom: 4px; }
+  #quest p { font-size: 14px; line-height: 1.55; }
+  #counts { margin-top: 8px; display: flex; gap: 14px; font-size: 14px; }
+  #counts b { color: #ffe9b8; font-size: 17px; }
+  #beaconPips { display: flex; gap: 6px; margin-top: 8px; }
+  .pip { width: 26px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.18); }
+  .pip.lit { background: linear-gradient(90deg, #ffb84d, #ffe9b8); box-shadow: 0 0 10px #ffb84d; }
+  #compass { position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    padding: 6px 18px; font-size: 13px; letter-spacing: .3em; white-space: nowrap; }
+  #compass .mark { color: #ffd696; }
+  #minimapWrap { position: absolute; top: 14px; right: 14px; padding: 8px; text-align: center; }
+  #minimap { display: block; border-radius: 50%; }
+  #minimapWrap span { font-size: 11px; letter-spacing: .2em; color: #ffd696; }
+  #prompt { position: absolute; bottom: 12%; left: 50%; transform: translateX(-50%);
+    padding: 10px 22px; font-size: 15px; display: none; white-space: nowrap; }
+  #prompt b { color: #ffd696; border: 1px solid #ffd696; border-radius: 6px; padding: 0 7px; }
+  #toast { position: absolute; bottom: 22%; left: 50%; transform: translateX(-50%);
+    padding: 12px 26px; font-size: 16px; display: none; text-align: center; max-width: 86vw; }
+  #controlsHint { position: absolute; bottom: 12px; left: 14px; padding: 8px 14px;
+    font-size: 12px; line-height: 1.7; color: rgba(255,247,230,.85); }
+  #vignette { position: fixed; inset: 0; pointer-events: none; z-index: 4;
+    background: radial-gradient(ellipse at center, transparent 58%, rgba(8,10,26,.55) 100%); }
+  /* ---------- Title ---------- */
+  #title { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+    align-items: center; justify-content: flex-end; padding-bottom: 9vh;
+    background: linear-gradient(180deg, transparent 40%, rgba(10,14,34,.78)); }
+  #title h1 { font-size: clamp(34px, 7vw, 68px); letter-spacing: .18em; color: #fff3d6;
+    text-shadow: 0 0 34px rgba(255,170,60,.65), 0 3px 0 rgba(60,30,0,.4); }
+  #title .sub { margin: 10px 0 26px; font-size: clamp(13px, 2.4vw, 17px);
+    letter-spacing: .34em; color: #ffd696; }
+  .btnRow { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+  button { pointer-events: auto; cursor: pointer; border: 1px solid rgba(255,214,150,.6);
+    background: rgba(30,38,72,.85); color: #fff3d6; border-radius: 999px;
+    padding: 12px 30px; font-size: 16px; letter-spacing: .14em; font-family: inherit; }
+  button:hover { background: rgba(255,170,60,.85); color: #2a1a05; }
+  button.primary { background: linear-gradient(180deg, #ffc46b, #ff9a3d); color: #2a1a05; font-weight: 700; }
+  /* ---------- Overlays ---------- */
+  .overlay { position: fixed; inset: 0; z-index: 15; display: none;
+    align-items: center; justify-content: center; background: rgba(8,11,28,.55); }
+  .card { width: min(620px, 92vw); max-height: 88vh; overflow: auto; padding: 28px 32px; }
+  .card h2 { color: #ffd696; letter-spacing: .16em; margin-bottom: 14px; font-size: 20px; }
+  .card p { line-height: 1.9; font-size: 15px; white-space: pre-wrap; }
+  .card .btnRow { margin-top: 22px; justify-content: flex-start; }
+  #atlasCard { width: min(760px, 94vw); }
+  #atlas { width: 100%; border-radius: 10px; background: #e8d9b0; cursor: crosshair; }
+  .menuList { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+  .menuList button { text-align: left; border-radius: 12px; }
+  #diag { position: fixed; inset: 0; z-index: 30; display: none; align-items: center;
+    justify-content: center; background: #10182e; padding: 30px; text-align: center; line-height: 2; }
+  /* ---------- Touch ---------- */
+  #touchUI { position: fixed; inset: 0; z-index: 6; pointer-events: none; display: none; }
+  #stick { position: absolute; left: 26px; bottom: 30px; width: 124px; height: 124px;
+    border-radius: 50%; border: 2px solid rgba(255,214,150,.5); background: rgba(16,22,44,.35); }
+  #stickKnob { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px;
+    margin: -26px; border-radius: 50%; background: rgba(255,196,107,.85); }
+  .touchBtn { position: absolute; width: 64px; height: 64px; border-radius: 50%;
+    padding: 0; font-size: 13px; pointer-events: auto; }
+  #btnJump { right: 30px; bottom: 104px; }
+  #btnAct { right: 108px; bottom: 36px; width: 76px; height: 76px; }
+  #btnRun { right: 34px; bottom: 188px; }
+  body.touch #touchUI { display: block; }
+  body.touch #controlsHint { display: none; }
+  body.photo #hud, body.photo #touchUI { display: none !important; }
+  @media (max-width: 640px) {
+    #quest { max-width: 56vw; padding: 9px 12px; }
+    #quest p { font-size: 12px; }
+    #minimapWrap { transform: scale(.72); transform-origin: top right; }
+    #compass { display: none; }
   }
-  #atlas {position:fixed;inset:0;z-index:12;background:rgba(14,17,40,.88);color:#fff2cc;display:flex;gap:3vw;align-items:center;justify-content:center}
-  #atlas[hidden] {display:none}
-  #map-sheet {width:min(62vw,88vh,670px);border:2px solid #dcb975;border-radius:28px}
-  #atlas nav {display:grid;gap:clamp(2px,1vh,10px);width:min(31vw,285px);max-height:95vh;overflow:auto}
-  #atlas h2 {font-size:clamp(14px,3vh,24px);margin:0 0 .3em}
-  #atlas button {cursor:pointer;text-align:left;background:#2c2a47;border:1px solid #998066;border-radius:10px;color:#f8e9c4;padding:clamp(3px,1.15vh,11px) 10px;font:inherit;font-size:clamp(11px,2.2vh,16px)}
-  #atlas button.selected {color:#fff5bf;background:#554356;border-color:#ffdb8c}
-  #atlas button:hover {background:#514569}
-  #atlas .done {color:#ffd674}
-  #letters {position:fixed;inset:0;display:grid;place-items:center;background:#141531c9;z-index:15}
-  #letters[hidden] {display:none}
-  #letters article {background:linear-gradient(140deg,#fff1d2,#eedabf);color:#493547;border-radius:18px;box-shadow:0 20px 48px #16173099;width:min(78vw,620px);padding:clamp(15px,4vh,36px);max-height:82vh;overflow:auto}
-  #letters h3 {letter-spacing:.14em;color:#98533e;margin-top:0}
-  #letters h2 {font-size:clamp(17px,3vh,25px)}
-  #letters p {line-height:1.9;font-size:clamp(14px,2.3vh,18px);min-height:6em}
-  #letters nav {display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid #ae8666;padding-bottom:12px}
-  #letters button {font:inherit;font-size:14px;background:transparent;border:1px solid #a6745f;border-radius:8px;color:#764631;padding:6px 10px;cursor:pointer}
-  #letters button[aria-pressed=true], #letters #fold {background:#914738;color:#fff5df}
-  #pause {align-content:safe center}
-  #pause h2 {margin:0}
-  @media(max-height:500px){#pause button{padding:5px 10px}}
-  #diagnostic {position:fixed;inset:0;z-index:99;background:#1b1a35;color:#fff2cd;display:grid;place-content:center;text-align:center;padding:25px;line-height:1.7}
-  #diagnostic[hidden] {display:none}
-  #diagnostic p {max-width:36em}
-  #diagnostic button {margin:auto;border-radius:20px;color:#ffdfa3;background:#302945;border:1px solid #cf995b;padding:9px 24px;font:inherit;cursor:pointer}
-  #title {background:radial-gradient(ellipse at 50% 80%,rgba(255,140,60,.08),rgba(12,14,38,.68) 75%)}
-  #title > h1, #title > p {text-align:center}
-  #title > p {background:#1814346b;border-radius:22px;padding:6px 16px}
-  #title .keys {background:#15153099;padding:7px 14px;border-radius:15px}
-  body.intro .hud {visibility:hidden}
-  @media (max-height:500px) {
-    #title h1 {font-size:clamp(26px,8vh,40px)}
-    #title p {font-size:14px;margin-bottom:9px}
-    #title .keys {margin-top:9px;font-size:12px}
-    #title .go, #restart {font-size:13px;padding:7px 22px}
-    #title {overflow:auto;justify-content:safe center;padding:40px 5px 8px}
-  }
-  @media(prefers-reduced-motion:reduce){#toast{transition:none}}
-  @media(max-height:540px) {
-    #pause {grid-template-columns:repeat(2,minmax(150px,38vw));padding:12px;align-items:center}
-    #pause h2,#progress,#camera-keys,#resume {grid-column:1 / -1}
-    #pause button {padding:6px 8px;font-size:13px}
-  }
-  @media(max-width:650px){
-    #quest {max-width:185px}
-    #compass {top:100px}
-    #stars {padding:6px}
-    #toast {top:32%;max-width:78vw;font-size:14px}
-  }
-  button:focus-visible {outline:3px solid #fff1aa;outline-offset:2px}
-  #letters button:focus-visible {outline-color:#7b3d2c}
-  /* Keep the traveller and the start controls on opposite sides of the frame. */
-  #title .go {background:#ffdb99;color:#31233a;font-weight:700;border-color:#ffecba;letter-spacing:.12em}
-  @media(min-aspect-ratio:6/5) and (min-width:610px){
-    #title {align-items:flex-start;padding:62px 5.5vw 24px;box-sizing:border-box;text-align:left;
-      background:linear-gradient(90deg,#171629ed,#201d3bbd 39%,#1e1b331f 68%,transparent);overflow:auto;justify-content:safe center}
-    #title h1 {text-align:left;letter-spacing:.035em;font-size:clamp(30px,4.9vw,76px);line-height:1.06}
-    #title p {text-align:left;padding:0;background:none;font-style:normal;line-height:1.55;max-width:44vw;color:#fff5df}
-    #title .keys {text-align:left;max-width:43vw;line-height:1.65;padding:0;background:none;color:white}
-    #title #save-info {max-width:46vw}
-    #title #save-info:empty {display:none}
-    #title .eyebrow {color:#ffda9b;letter-spacing:.28em;margin-bottom:12px;font-size:clamp(12px,1.24vw,19px)}
-  }
-  @media(max-width:609px),(max-aspect-ratio:6/5){#title .eyebrow{display:none}}
-  @media(max-height:370px){#title .eyebrow{display:none}#title h1{font-size:25px}}
-  #towers {display:flex;gap:8px;align-items:flex-end}
-  #towers span {font-size:0;display:block;width:15px;height:18px;background:currentColor;
-    clip-path:polygon(50% 0,100% 24%,80% 24%,80% 44%,93% 44%,93% 52%,75% 52%,85% 100%,15% 100%,25% 52%,7% 52%,7% 44%,20% 44%,20% 24%,0 24%,50% 0,50% 24%,37% 24%,37% 44%,63% 44%,63% 24%,50% 24%)}
-  #towers span.lit {background:linear-gradient(#ffef94,#ffb259)}
-
-  #pad {display:none}
-  .touch:not(.intro):not(.held):not(.photo) #pad {display:block}
-  #pad, #scene {touch-action:none;user-select:none;-webkit-user-select:none}
-  #pad button,#stick {position:absolute;border:1px solid #ffdda691;background:#241e40ad;color:#ffebc9;border-radius:50%;width:52px;height:52px;padding:0;font:600 14px system-ui;touch-action:none}
-  #pad button:active {background:#905937}
-  #stick {left:6vw;bottom:7vh;width:clamp(96px,29vmin,132px);height:auto;aspect-ratio:1;display:grid;place-items:center;background:#241e4066}
-  #stick i {width:39%;height:39%;border-radius:50%;background:#ffe1acd9;pointer-events:none}
-  #use {right:5vw;bottom:8vh}
-  #jump {right:calc(5vw + 58px);bottom:calc(8vh + 30px)}
-  #pad #menu,#pad #chart {top:8px;width:44px;height:44px}
-  #menu {right:8px}
-  #chart {right:58px}
-  .touch #quest {top:6px;left:6px;padding:5px 8px;max-width:calc(100vw - 208px)}
-  .touch #quest :is(h1,.sub,.task),.touch :is(#minimap-wrap,#hint,#compass,#star-label) {display:none}
-  .touch #stars {right:108px;top:8px;padding:6px;font-size:12px}
-  .touch #target {font-size:12px;white-space:normal}
-  .touch #toast,.touch #prompt {top:68px;bottom:auto;font:14px system-ui;max-width:80vw;width:max-content;white-space:normal;padding:6px 10px}
-  .touch #prompt {top:111px}
-  .touch #pause {overflow:auto;max-height:100dvh;box-sizing:border-box}
-
-  .touch #atlas nav {width:min(44vw,330px);overscroll-behavior:contain}
-  .touch #map-sheet {width:min(48vw,81vh,640px)}
-  .touch #atlas button,.touch #pause button,.touch #letters button {min-height:42px;font-size:14px}
-  .touch #places button:last-child {position:sticky;bottom:0;background:#403454}
-  @media(orientation:portrait){
-    .touch #atlas {flex-direction:column;gap:2vh}
-    .touch #map-sheet {width:min(80vw,40vh)}
-    .touch #atlas nav {width:89vw;max-height:51vh;grid-template-columns:1fr 1fr}
-    .touch #places :is(h2,div,small,p,button:last-child) {grid-column:1/-1}
-    .touch #atlas button {font-size:13px;padding:5px}
-  }
-  #pad #use.ready {background:#ffe3a3;color:#402444;box-shadow:0 0 18px #ffc65cb0}
-
-  .touch.held .hud {visibility:hidden}
-  @media(orientation:portrait) and (min-height:580px){
-    .touch #title {justify-content:flex-start;overflow:auto;box-sizing:border-box;padding:10vh 12px 18px;
-      background:linear-gradient(#151432bf,transparent 35%,transparent 58%,#19182dd9 82%);text-align:center}
-    .touch #title h1 {font-size:clamp(22px,7.3vw,44px);letter-spacing:.035em}
-    .touch #title p {font:14px/1.45 system-ui;padding:0 6px;margin:6px 0 0;background:transparent}
-    .touch #title .go {margin-top:max(12px,45vh);flex-shrink:0}
-    .touch #title .keys {margin-top:10px;font-size:13px;background:transparent}
-    .touch #title #save-info:empty {display:none}
-  }
-  body:not(.touch) #center-view {display:none}
 </style>
 </head>
-<body class="intro">
+<body>
 <canvas id="scene"></canvas>
-<noscript>请在支持 JavaScript 的桌面浏览器中打开游戏。Please enable JavaScript to play.</noscript>
-<section id="diagnostic" role="alert" hidden>
-  <h2>Lanternfall Vale</h2><p></p>
-  <button type="button" onclick="location.reload()">重试 · Retry</button>
-</section>
+<div id="vignette"></div>
 
-<div class="hud" id="quest">
-  <h1>LANTERNFALL VALE</h1>
-  <div class="sub">dusk settles over the valley of five towers</div>
-  <div class="task">✦ Quest — carry the starfire and <b>light the five lighthouses</b> at dusk.</div>
-  <div id="target"></div><div id="towers"><span>♜</span><span>♜</span><span>♜</span><span>♜</span><span>♜</span></div>
+<div id="hud">
+  <div id="quest" class="panel">
+    <h2 id="questTitle">灯落谷</h2>
+    <p id="questText"></p>
+    <div id="beaconPips"></div>
+    <div id="counts">
+      <span>🏮 <b id="litCount">0</b>/5</span>
+      <span>✦ <b id="starCount">0</b>/30</span>
+      <span>✉ <b id="letterCount">0</b>/5</span>
+    </div>
+  </div>
+  <div id="compass" class="panel"></div>
+  <div id="minimapWrap" class="panel">
+    <canvas id="minimap" width="148" height="148"></canvas>
+    <span id="mapLabel">M · 纸地图</span>
+  </div>
+  <div id="prompt" class="panel"></div>
+  <div id="toast" class="panel"></div>
+  <div id="controlsHint" class="panel"></div>
 </div>
-<div class="hud" id="compass">W&nbsp;&nbsp;·&nbsp;&nbsp;N&nbsp;&nbsp;·&nbsp;&nbsp;E</div>
-<div class="hud" id="stars">✦ <span id="star-label">starfire</span> <span class="n" id="star-count">0</span> / 30</div>
-<div class="hud" id="minimap-wrap"><canvas id="minimap" width="196" height="196"></canvas><div class="cap">VALE MAP · ROUTE</div></div>
-<div class="hud" id="hint"><b>WASD</b> walk · <b>Shift</b> sprint · <b>Space</b> jump<br>
-<b>Drag mouse</b> look · <b>Wheel</b> zoom · <b>E</b> light tower · Esc pause</div>
-<div class="hud" id="prompt">Press <b>E</b> to light the lighthouse</div>
-<div class="hud" id="toast" role="status"></div>
 
-<div id="pad">
-  <div id="stick"><i></i></div>
-  <button id="jump">Jump</button><button id="use">E</button>
-  <button id="chart">Map</button><button id="menu">Ⅱ</button>
+<div id="touchUI">
+  <div id="stick"><div id="stickKnob"></div></div>
+  <button class="touchBtn" id="btnJump">跳</button>
+  <button class="touchBtn" id="btnAct">互动</button>
+  <button class="touchBtn" id="btnRun">跑</button>
 </div>
+
 <div id="title">
-  <input type="file" id="save-file" accept=".json,application/json" hidden>
-  <button id="import">Import save</button>
-  <button id="language">简体中文</button>
-  <div class="eyebrow">✦　星灯谷</div>
-  <h1>Lanternfall Vale</h1>
-  <p>One small courier. Five dark towers. A valley waiting for its light.</p>
-  <button class="go">BEGIN JOURNEY</button>
-  <button id="restart" hidden>NEW JOURNEY</button>
-  <button id="recover" hidden></button>
-  <div id="save-info"></div>
-  <div class="keys">Esc pause · WASD walk · Shift sprint · Space jump · Drag to look · E interact</div>
+  <h1 id="gameTitle">灯 落 谷</h1>
+  <div class="sub" id="gameSub">LANTERNFALL VALE</div>
+  <div class="btnRow">
+    <button class="primary" id="btnStart"></button>
+    <button id="btnContinue"></button>
+    <button id="btnLang"></button>
+  </div>
 </div>
 
-<div id="atlas" role="dialog" aria-modal="true" aria-label="Map" hidden>
-  <canvas id="map-sheet" width="784" height="784"></canvas>
-  <nav id="places"></nav>
+<div class="overlay" id="letterOverlay">
+  <div class="card panel">
+    <h2 id="letterTitle"></h2>
+    <p id="letterBody"></p>
+    <div class="btnRow"><button id="btnLetterClose"></button></div>
+  </div>
 </div>
-<div id="letters" role="dialog" aria-modal="true" aria-labelledby="letter-title" hidden>
-  <article><h3 id="letter-title"></h3><nav></nav><h2></h2><p></p><button id="fold"></button></article>
+
+<div class="overlay" id="atlasOverlay">
+  <div class="card panel" id="atlasCard">
+    <h2 id="atlasTitle"></h2>
+    <canvas id="atlas" width="720" height="720"></canvas>
+    <div class="btnRow">
+      <button id="btnAtlasMain"></button>
+      <button id="btnAtlasClose"></button>
+    </div>
+  </div>
 </div>
-<div id="pause" role="dialog" aria-modal="true" aria-label="Paused" hidden>
-  <h2>Rest by the lantern</h2>
-  <div id="progress"></div>
-  <small id="camera-keys"></small>
-  <button id="resume">Resume · Esc</button>
-  <button id="read">Letters · B</button>
-  <button id="home">Return to village</button>
-  <button id="center-view">Recenter</button>
-  <button id="photo">Hide HUD · P</button>
-  <button id="export">Export save</button>
-  <button id="motion">Effects · Full</button>
-  <button id="quality">Graphics · Full</button>
+
+<div class="overlay" id="pauseOverlay">
+  <div class="card panel">
+    <h2 id="pauseTitle"></h2>
+    <div class="menuList">
+      <button id="btnResume"></button>
+      <button id="btnHome"></button>
+      <button id="btnSaveExport"></button>
+      <button id="btnSaveImport"></button>
+      <button id="btnQuality"></button>
+      <button id="btnMotion"></button>
+      <button id="btnSound"></button>
+      <button id="btnRestart"></button>
+    </div>
+    <input type="file" id="saveFile" accept=".json,application/json" style="display:none">
+  </div>
 </div>
-<script>
-  // This bootstrap does not depend on Three.js or any external script.
-  const launchNotice = (() => {
-    const panel=document.querySelector('#diagnostic');
-    let cause='';
-    function show(type) {
-      if(cause==='file' || cause==='graphics')return;
-      cause=type;
-      const hints={
-        file:['游戏文件不完整。请先完整解压 ZIP，保留 game 内的 src 和 vendor 文件夹，再打开 game/index.html。',
-          'Extract the full ZIP, keep src and vendor inside game, then reopen game/index.html.'],
-        graphics:['无法启动 WebGL。请在桌面浏览器中启用硬件加速，重启浏览器后重试。',
-          'WebGL could not start. Enable hardware acceleration and restart your desktop browser.'],
-        lost:['图形连接中断，正在等待恢复。','Graphics context lost. Waiting for recovery.'],
-        launch:['游戏未能启动。请完整解压后使用新版桌面浏览器重试。',
-          'Startup failed. Extract the entire archive and try a recent desktop browser.']
-      };
-      panel.querySelector('p').textContent=hints[type][navigator.language.startsWith('zh')?0:1];
-      panel.hidden=false;
-    }
-    addEventListener('error',e=>{
-      if(e.target instanceof HTMLScriptElement)show('file');
-      else if(!window.valeReady)show('launch');
-    },true);
-    const sceneCanvas=document.querySelector('#scene');
-    sceneCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();show('lost');});
-    sceneCanvas.addEventListener('webglcontextrestored',()=>{
-      if(cause==='lost'){cause='';panel.hidden=true;}
-    });
-    return show;
-  })();
-</script>
-<script src="./vendor/three.min.js"></script>
-<script src="./src/brook.js"></script>
-<script src="./src/world.js"></script>
-<script src="./src/keepsakes.js"></script>
-<script src="./src/character.js"></script>
-<script src="./src/overlook.js"></script>
-<script src="./src/beacons.js"></script>
-<script src="./src/bloom.js"></script>
-<script src="./src/atmosphere.js"></script>
-<script src="./src/gardens.js"></script>
-<script src="./src/posthouse.js"></script>
-<script src="./src/letters.js"></script>
-<script src="./src/atlas.js"></script>
-<script src="./src/touch.js"></script>
-<script src="./src/main.js"></script>
+
+<div id="diag"></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="src/world.js"></script>
+<script src="src/character.js"></script>
+<script src="src/systems.js"></script>
+<script src="src/main.js"></script>
 </body>
 </html>
