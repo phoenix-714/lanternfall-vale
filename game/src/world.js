@@ -96,6 +96,8 @@ const Vale = (() => {
     }
     const ridgeDistance=Math.hypot(x+65,z+138);
     h+=12*(1-THREE.MathUtils.smoothstep(ridgeDistance,6,31));
+    const shelf=1-THREE.MathUtils.smoothstep(Math.hypot(x+59,z+154),9,30);
+    h=THREE.MathUtils.lerp(h,20.4,shelf);
     return h;
   }
 
@@ -244,6 +246,13 @@ const Vale = (() => {
     });
   }
 
+  function overlookPath(){
+    const turn=sidePaths()[1][17];
+    const c=new THREE.CatmullRomCurve3([[-65,-138],[-60,-145],[-59,-154],[-49,-148],[turn.x,turn.z]]
+      .map(([x,z])=>new THREE.Vector3(x,0,z)));
+    return c.getPoints(36).map(p=>p.setY(heightAt(p.x,p.z)));
+  }
+
   function buildForest(scene) {
     const spots = [];
     const trail = routePoints();
@@ -259,10 +268,10 @@ const Vale = (() => {
       spots.push({ x, z, h, s: 0.75 + hash2(i, 13) * 0.9, r: hash2(i, 14) * Math.PI * 2 });
     }
     // Clear the bridge approach after selection to preserve the rest of the forest.
-    const passage=returnCurve().getSpacedPoints(100).concat(...sidePaths());
+    const passage=returnCurve().getSpacedPoints(100).concat(...sidePaths(),overlookPath());
     for(let i=spots.length-1;i>=0;i--){
       const t=spots[i];
-      if(Math.hypot(t.x+65,t.z+138)<11||passage.some(p=>Math.hypot(p.x-t.x,p.z-t.z)<3.7))spots.splice(i,1);
+      if(Math.hypot(t.x+59,t.z+154)<13||Math.hypot(t.x+65,t.z+138)<11||passage.some(p=>Math.hypot(p.x-t.x,p.z-t.z)<3.7))spots.splice(i,1);
     }
     const trunkG = new THREE.CylinderGeometry(0.22, 0.34, 2.2, 6);
     // One swept profile per pine. Share geometry and tint by altitude.
@@ -799,7 +808,7 @@ const Vale = (() => {
   }
 
   return {
-    pillar, sidePaths, solids, SIZE, WATER_Y, VILLAGE, TOWERS, GREAT_TREE, ROUTE_ORDER,
+    pillar, sidePaths, overlookPath, solids, SIZE, WATER_Y, VILLAGE, TOWERS, GREAT_TREE, ROUTE_ORDER,
     heightAt, routePoints, snowAt,
     buildSky, buildTerrain, buildForest, buildVillage, buildGreatTree,
     buildLighthouse, buildRoute, buildFlight, shadeLandmarks, buildStarfire, buildFireflies,

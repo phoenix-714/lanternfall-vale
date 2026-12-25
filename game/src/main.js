@@ -55,6 +55,8 @@
   const flight = Vale.buildFlight(scene);
   Vale.shadeLandmarks(scene);
   const motes = Vale.buildStarfire(scene);
+  const overlook=buildOverlook(scene,towers);
+  const shelfPath=Vale.overlookPath();
   const gifts=makeKeepsakes(scene,tree,tr);
   const fireflies = Vale.buildFireflies(scene);
 
@@ -402,7 +404,9 @@
   const places=document.getElementById('places');
   const landmarks=[Vale.VILLAGE,Vale.GREAT_TREE,...route.map(o=>o.spot)];
   const label=spot=>spot===Vale.VILLAGE ? tr('Village','村庄') :
-    spot===Vale.GREAT_TREE ? tr('Great Tree','巨树') : towerName(spot);
+    spot===Vale.GREAT_TREE ? tr('Great Tree','巨树') :
+    spot===gifts.items[0].center ? tr('Pine Shelter','松果亭') :
+    spot===gifts.items[1].center ? tr('Moon Pass','月牙岭') : towerName(spot);
   function closeMap() {
     atlasMenu.hidden=true;
     setPaused(false);
@@ -428,7 +432,8 @@
       places.append(el);
     }
     const current=destination();
-    landmarks.forEach((o,i)=>{
+    const revealed=gifts.items.filter(o=>o.found).map(o=>o.center);
+    [...landmarks,...revealed].forEach((o,i)=>{
       const x=coord(o.x),y=coord(o.z);
       const lit=towers.some(t=>t.spot===o && t.lit);
       sheet.fillStyle='#211d40';
@@ -445,12 +450,16 @@
     sheet.fillStyle='#ff8247';sheet.strokeStyle='#fff4dc';sheet.lineWidth=3;
     sheet.beginPath();sheet.arc(coord(player.pos.x),coord(player.pos.z),8,0,Math.PI*2);
     sheet.fill();sheet.stroke();
+    const note=document.createElement('small');
+    note.textContent=tr('Mint trails · Optional walks','青色支路 · 可自由探索');
+    note.style.color='#9ce1d7';
+    places.append(note);
     button(tr('Follow quest','跟随任务'),()=>{waypoint=null;});
     button(tr('Close · M / Esc','关闭 · M / Esc'),()=>{});
     places.lastElementChild.focus();
   }
   function destination() {
-    if(waypoint && Math.hypot(player.pos.x-waypoint.x,player.pos.z-waypoint.z)<9) waypoint=null;
+    if(waypoint && Math.hypot(player.pos.x-waypoint.x,player.pos.z-waypoint.z)<(gifts.items.some(o=>o.center===waypoint)?4:9)) waypoint=null;
     if(waypoint) return waypoint;
     const next=route.find(o=>!o.lit);
     if(next) return next.spot;
@@ -557,6 +566,10 @@
       mapCtx.stroke();
       mapCtx.strokeRect(px(item.center.x)-2,pz(item.center.z)-2,4,4);
     }
+    mapCtx.strokeStyle='#b3dbf7';
+    mapCtx.beginPath();
+    shelfPath.forEach((p,i)=>i?mapCtx.lineTo(px(p.x),pz(p.z)):mapCtx.moveTo(px(p.x),pz(p.z)));
+    mapCtx.stroke();
     // towers
     towers.forEach(t => {
       mapCtx.fillStyle = t.lit ? '#ffc46e' : '#aab2d8';
@@ -811,6 +824,9 @@
 
     flight(finished && !delivered && starCount>=12,t,player.pos);
     dusk(player.pos,groundY,t,dt,starCount,litCount,delivered,wet,surface,pace,calm,low);
+    if(overlook(player.pos,t,low)&&started&&!shot){
+      toast(tr('Wind Post · '+litCount+' of 5 lights mirrored','风信台 · 石柱映出了 '+litCount+' 座塔的灯光'));
+    }
     flow(t);
     // ambient life
     water.position.y = Vale.WATER_Y + Math.sin(t * 0.7) * 0.045;

@@ -47,6 +47,7 @@ with sync_playwright() as w:
       const stops=Vale.ROUTE_ORDER.slice(1).map((_,j)=>pts[44*(j+1)]);
       window.detours=()=>{
         const [a,b]=Vale.sidePaths();
+        if(window.visitShelf)b.splice(13,5,...Vale.overlookPath().slice(1));
         pts.splice(98,27,...b);
         pts.splice(56,24,...a);
       };
@@ -79,11 +80,18 @@ with sync_playwright() as w:
     print("triangles",triangles,flush=True)
     assert triangles[0]==triangles[2] and triangles[1]<triangles[0]*.85
     sides=os.getenv("SIDES")
+    shelf=os.getenv("SHELF")
     if sides:
-        p.evaluate("detours()")
-    for stop in ([62,68,105,111,219] if sides else [18,36,44,76,132,170,220]):
+        p.evaluate("v=>{window.visitShelf=v;detours()}",bool(shelf))
+    for stop in ([62,68,105,111,125,129,250] if shelf else [62,68,105,111,219] if sides else [18,36,44,76,132,170,220]):
         p.evaluate('n=>goTo(n)',stop)
         shot('path'+str(stop))
+        if stop==129:
+            assert p.evaluate("world.getObjectByName('wind-post').children.filter(o=>o.visible&&o.geometry.type==='OctahedronGeometry').length===2")
+            p.evaluate("key('KeyM');key('KeyM',false)")
+            assert p.locator('#places button').count()==11
+            p.screenshot(path=out/'map.jpg',quality=88)
+            p.evaluate("key('KeyM');key('KeyM',false)")
         if stop==44:
             assert p.evaluate("world.getObjectByName('bloom-0').count") in range(1,200)
             p.evaluate("framesN(40)")
