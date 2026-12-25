@@ -95,6 +95,16 @@
   window.addEventListener("keydown", (e) => {
     keys[e.code] = true;
     if (!playing) return;
+    if(paused){
+      keys[e.code]=false;
+      if(!e.repeat&&e.code==="Escape"){
+        if($("letterOverlay").style.display==="flex")$("btnLetterClose").click();
+        else if($("atlasOverlay").style.display==="flex")toggleAtlas(false);
+        else togglePause(false);
+      }else if(!e.repeat&&e.code==="KeyM"&&$("atlasOverlay").style.display==="flex")toggleAtlas(false);
+      return;
+    }
+    if(e.repeat)return;
     if (e.code === "KeyE") interact();
     if (e.code === "KeyF") { player.lanternRaised = true; player.lanternTimer = 2.6; }
     if (e.code === "KeyM") toggleAtlas();
@@ -304,7 +314,7 @@
       const b = LV.BEACONS[i];
       toast(t.lit(state.lang === "zh" ? b.zh : b.en));
       const letter = LV.LETTERS[i][state.lang];
-      setTimeout(() => showLetter(letter[0], letter[1]), 900);
+      setTimeout(() => {if(!paused&&state.lit[i])showLetter(letter[0],letter[1]);},900);
     } else if (near.kind === "read") {
       const letter = LV.LETTERS[near.data][state.lang];
       showLetter(letter[0], letter[1]);
@@ -327,7 +337,10 @@
       persist();
       refreshQuest();
       const reply = LV.replyLetter(state.lang, state);
-      setTimeout(() => showLetter(reply[0], reply[1]), 2600);
+      setTimeout(() => {if(!paused&&state.delivered)showLetter(reply[0],reply[1]);},2600);
+    } else if(state.delivered) {
+      const reply=LV.replyLetter(state.lang,state);
+      showLetter(reply[0],reply[1]);
     } else {
       toast(state.lang === "zh"
         ? "巨树的叶子沙沙响，像在数你走过的路。"
@@ -669,8 +682,8 @@
     const near = playing ? nearestInteractable() : null;
     $("btnAct").classList.toggle("ready",!!near);
     if(mobile){
-      const labels=state.lang==="zh" ? {light:"点灯",read:"读信",deliver:"送信",branch:"探索",talk:"交谈"} :
-        {light:"Light",read:"Read",deliver:"Send",branch:"Visit",talk:"Talk"};
+      const labels=state.lang==="zh" ? {light:"点灯",read:"读信",deliver:"送信",branch:"探索",tree:state.delivered?"回信":"聆听"} :
+        {light:"Light",read:"Read",deliver:"Send",branch:"Visit",tree:state.delivered?"Reply":"Listen"};
       const action=near?labels[near.kind]:(state.lang==="zh"?"举灯":"Lift");
       if($("btnAct").textContent!==action)$("btnAct").textContent=action;
     }
@@ -680,7 +693,7 @@
       const label = near.kind === "light" ? t.promptLight
         : near.kind === "read" ? t.promptRead
         : near.kind === "branch" ? t.promptBranch
-        : near.kind === "deliver" ? t.promptDeliver : t.promptTalk;
+        : near.kind === "deliver" ? t.promptDeliver : state.delivered ? t.promptRead : t.promptTalk;
       prompt.innerHTML = (mobile?"":"<b>E</b> ") + label;
       prompt.style.display = "block";
     } else {
