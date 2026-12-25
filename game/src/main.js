@@ -59,7 +59,7 @@
   scene.add(courier.root);
   const dusk = Dusk.build(scene,courier,towers,motes,tree);
 
-  const floorAt=(x,z)=>Brook.surface(x,z,Math.max(Vale.heightAt(x,z), Vale.WATER_Y-.35));
+  const floorAt=(x,z)=>Brook.surface(x,z,Math.max(Vale.heightAt(x,z), Vale.WATER_Y-.86));
 
   // --- player state ---------------------------------------------------------
   const player = {
@@ -652,7 +652,8 @@
     }
     const moving = mx !== 0 || mz !== 0;
     const sprint = keys.ShiftLeft || keys.ShiftRight;
-    const speed = sprint ? 13.5 : 7.2;
+    const afloat=player.grounded && Vale.heightAt(player.pos.x,player.pos.z)<Vale.WATER_Y-.65;
+    const speed = afloat ? (sprint?7.8:5.2) : sprint ? 13.5 : 7.2;
     const beforeX=player.pos.x,beforeZ=player.pos.z;
     if (moving) {
       const len = Math.hypot(mx, mz);
@@ -682,7 +683,7 @@
 
     // gravity + terrain following
     const groundY = floorAt(player.pos.x,player.pos.z);
-    if (started && jumpBuffer>0 && player.grounded) {
+    if (started && jumpBuffer>0 && player.grounded && !afloat) {
       jumpBuffer=0;
       player.velY = 8.6;
       player.grounded = false;
@@ -703,7 +704,10 @@
 
     courier.root.position.copy(player.pos);
     courier.root.rotation.y = player.heading;
-    courier.animate(dt, player.speedNorm, !player.grounded, t);
+    const stream=Brook.distance(player.pos.x,player.pos.z)<.8;
+    const surface=stream ? Brook.level(player.pos.z) : Vale.WATER_Y;
+    const wet=player.grounded && player.pos.y<surface-.04;
+    courier.animate(dt, player.speedNorm, !player.grounded, t,afloat);
 
     probe.copy(player.pos); probe.y += 1.4;
     // starfire motes: bob, spin, collect
@@ -745,7 +749,7 @@
       if (tw.beam.visible) tw.beam.material.opacity = 0.13 + Math.sin(t * 1.6 + i) * 0.035;
     });
 
-    dusk(player.pos,groundY,t,dt,starCount,litCount,delivered);
+    dusk(player.pos,groundY,t,dt,starCount,litCount,delivered,wet,surface,pace);
     flow(t);
     // ambient life
     water.position.y = Vale.WATER_Y + Math.sin(t * 0.7) * 0.045;

@@ -2,6 +2,10 @@
 () => {
   const N = 401, free = new Uint8Array(N*N).fill(1);
   const index = (x,z) => Math.round(x)+200+(Math.round(z)+200)*N;
+  // Keep the grid within the actual playable rectangle; disallow row wraparound.
+  for(let i=0;i<free.length;i++){
+    if(Math.max(Math.abs(i%N-200),Math.abs(Math.floor(i/N)-200))>Math.floor(Vale.SIZE*.47))free[i]=0;
+  }
   for(const o of Vale.solids){
     for(let i=-9;i<=9;i++) for(let j=-9;j<=9;j++){
       const x=Math.round(o.x)+i,z=Math.round(o.z)+j,dx=x-o.x,dz=z-o.z;
@@ -42,6 +46,13 @@
   if(Math.abs(pos.y-Brook.deck(pos.x))>.05)throw Error('bridge height');
   walk(Brook.center(39),39,.85);
   if(Math.abs(pos.y-Brook.level(pos.z)+.24)>.06)throw Error('wading');
+  if(!world.getObjectByName('wake').children.some(o=>o.visible))throw Error('stream wake');
+  walk(175,175,1);
+  framesN(20);
+  if(Math.abs(pos.y-(Vale.WATER_Y-.86))>.02)throw Error('swimming');
+  const waterHeight=pos.y;
+  key('Space');key('Space',false);framesN(5);
+  if(Math.abs(pos.y-waterHeight)>.05)throw Error('jump at sea');
   const stars=world.children.filter(o=>o.geometry?.type==='OctahedronGeometry' && o.geometry.parameters.radius===.42);
   if(stars.length!==30) throw Error('star count '+stars.length);
   key('KeyB');key('KeyB',false);

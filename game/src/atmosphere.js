@@ -59,6 +59,19 @@ const Dusk = (() => {
       new THREE.MeshBasicMaterial({map:soft,transparent:true,color:0x271b42,opacity:.66,depthWrite:false}));
     shadow.rotation.x=-Math.PI/2;
     scene.add(shadow);
+    const wake=new THREE.Group();
+    wake.name='wake';scene.add(wake);
+    const foam=new THREE.RingGeometry(.965,1,28);
+    for(let i=0;i<4;i++){
+      const ring=new THREE.Mesh(foam,new THREE.MeshBasicMaterial({
+        color:0xd2fff1,transparent:true,depthWrite:false,side:THREE.DoubleSide
+      }));
+      ring.rotation.x=-Math.PI/2;
+      ring.userData.age=2;
+      ring.renderOrder=3;
+      wake.add(ring);
+    }
+    let nextRipple=0,wakeClock=0;
     const lantern=halo(courier.lanternLight,1.35,0xffae49);
     const beacons=towers.map(o=>halo(o.group,15,0xffb35d,o.topY-o.group.position.y));
     motes.forEach(o=>halo(o.mesh,3.6,0xffb843));
@@ -97,7 +110,23 @@ const Dusk = (() => {
     paper.frustumCulled=caps.frustumCulled=false;
     const crown=halo(courier.root,1.8,0xffe3ab,2.48);
     let last=0,age=10,release=0;
-    return (pos,ground,t,dt,stars,lit,delivered)=>{
+    return (pos,ground,t,dt,stars,lit,delivered,wet,surface,pace)=>{
+      wakeClock-=dt;
+      if(wet && wakeClock<=0) {
+        const ring=wake.children[nextRipple];
+        ring.userData.age=0;
+        ring.position.set(pos.x,surface+.055,pos.z);
+        wakeClock=pace>.05?.21:.8;
+        nextRipple=(nextRipple+1)%4;
+      }
+      shadow.visible=!wet;
+      for(const ring of wake.children){
+        const age=ring.userData.age+=dt;
+        ring.visible=age<.84;
+        if(!ring.visible)continue;
+        ring.scale.setScalar(.32+age*1.48);
+        ring.material.opacity=.78*(1-age/.84);
+      }
       const cold=Vale.snowAt(pos.x,pos.z);
       drift.visible=cold>.005;
       if(drift.visible){

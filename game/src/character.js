@@ -167,10 +167,16 @@ function buildCourier() {
 
   // Procedural animation: speed is 0..1 of sprint, phase advances with distance.
   let phase = 0;
-  function animate(dt, speedNorm, airborne, t) {
+  function animate(dt, speedNorm, airborne, t, swimming) {
     phase += dt * (4 + speedNorm * 9) * (speedNorm > 0.02 ? 1 : 0);
     const swing = Math.sin(phase) * (0.25 + speedNorm * 0.75);
-    if (airborne) {
+    if (swimming) {
+      const paddle=Math.sin(t*5+phase*.35);
+      armL.rotation.x=-.5+paddle*.84; armR.rotation.x=-.5-paddle*.84;
+      legL.rotation.x=.68-paddle*.36; legR.rotation.x=.68+paddle*.36;
+      body.rotation.x=.28;
+      body.position.y=.07*Math.sin(t*3);
+    } else if (airborne) {
       legL.rotation.x = -0.55; legR.rotation.x = 0.35;
       armL.rotation.x = -2.5; armR.rotation.x = -2.1;
       body.position.y = 0.06;
