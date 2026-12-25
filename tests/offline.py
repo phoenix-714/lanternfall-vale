@@ -26,6 +26,8 @@ with sync_playwright() as w:
       };
       THREE.Clock.prototype.getDelta = () => .05;
       tick();
+      let lights=0;world.traverse(o=>{if(o.isPointLight)lights++});
+      if(lights!==4)throw Error('point lights '+lights);
       window.drawFrame = renderer.render;
       renderer.render = () => {};
       window.cat = world.children.find(o => o.isGroup && o.position.z === 105);

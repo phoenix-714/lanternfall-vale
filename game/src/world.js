@@ -171,6 +171,7 @@ const Vale = (() => {
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
     const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    ground.name='meadow';
     scene.add(ground);
 
     const water = new THREE.Mesh(
@@ -198,18 +199,45 @@ const Vale = (() => {
       spots.push({ x, z, h, s: 0.75 + hash2(i, 13) * 0.9, r: hash2(i, 14) * Math.PI * 2 });
     }
     const trunkG = new THREE.CylinderGeometry(0.22, 0.34, 2.2, 6);
-    const crownG = new THREE.ConeGeometry(1.7, 5.6, 8);
+    // One swept profile per pine. Share geometry and tint by altitude.
+    const crownG = new THREE.LatheGeometry([
+      [0,1.82],[1.72,1.92],[.85,3.54],[1.46,3.24],[.62,5.03],
+      [1.08,4.74],[0,7.6]
+    ].map(([x,y])=>new THREE.Vector2(x,y)),7);
     const trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshLambertMaterial({ color: 0x5a4030 }), spots.length);
-    const crowns = new THREE.InstancedMesh(crownG, new THREE.MeshLambertMaterial({ color: 0x397265 }), spots.length);
+    const crowns = new THREE.InstancedMesh(crownG, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading:true }), spots.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
     spots.forEach((t, i) => {
       pillar(t.x, t.z, .34 * t.s, 7.6 * t.s);
       e.set(0, t.r, 0); q.setFromEuler(e);
       sc.set(t.s, t.s, t.s);
       v.set(t.x, t.h + 1.1 * t.s, t.z); m.compose(v, q, sc); trunks.setMatrixAt(i, m);
-      v.set(t.x, t.h + (2.2 + 2.6) * t.s, t.z); m.compose(v, q, sc); crowns.setMatrixAt(i, m);
+      v.set(t.x,t.h,t.z);m.compose(v,q,sc);crowns.setMatrixAt(i,m);
+      const green=new THREE.Color(0x346b63).lerp(new THREE.Color(0x679469),hash2(i,75));
+      green.lerp(new THREE.Color(0xa7b8bd),Math.max(0,(t.h-17)/12));
+      crowns.setColorAt(i,green);
     });
     scene.add(trunks, crowns);
+    // Bake broad shade into the existing terrain vertices instead of shadow maps.
+    const ground=scene.getObjectByName('meadow');
+    if(ground){
+      const {position,color}=ground.geometry.attributes;
+      const darken=new Float32Array(position.count);
+      for(const t of spots){
+        const x=Math.round((t.x/SIZE+.5)*seg),z=Math.round((t.z/SIZE+.5)*seg);
+        for(let j=z-2;j<=z+2;j++)for(let i=x-2;i<=x+2;i++){
+          if(i<0||i>seg||j<0||j>seg)continue;
+          const k=j*(seg+1)+i;
+          const distance=Math.hypot((position.getX(k)-t.x-1.1*t.s)*.74,position.getZ(k)-t.z+.6*t.s);
+          darken[k]=Math.max(darken[k],.34*(1-distance/(t.s*3.35)));
+        }
+      }
+      for(let i=0;i<darken.length;i++){
+        const a=darken[i];
+        color.setXYZ(i,color.getX(i)*(1-a),color.getY(i)*(1-a*.84),color.getZ(i)*(1-a*.59));
+      }
+      color.needsUpdate=true;
+    }
   }
 
   // Horizontal footprints, with a separate height for camera clearance.
@@ -386,9 +414,7 @@ const Vale = (() => {
     beam.position.y = y + 33;
     beam.visible = false;
     g.add(beam);
-    const light = new THREE.PointLight(0xffc46e, 0, 70, 1.5);
-    light.position.y = y + 1.75;
-    g.add(light);
+
     const door = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 2.2),
       new THREE.MeshLambertMaterial({ color: 0x4a3226 }));
     door.position.set(0, 1.1, 2.42);
@@ -396,7 +422,7 @@ const Vale = (() => {
     g.position.set(spot.x, baseY, spot.z);
     g.rotation.y = index * 1.13;
     scene.add(g);
-    return { group: g, spot, lampMat, beam, light, lit: false, topY: baseY + y + 1.75 };
+    return { group: g, spot, lampMat, beam, lit: false, topY: baseY + y + 1.75 };
   }
 
   function buildRoute(scene) {

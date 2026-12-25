@@ -41,6 +41,9 @@
   Vale.buildVillage(scene);
   const tree = Vale.buildGreatTree(scene);
   const towers = Vale.TOWERS.map((spot, i) => Vale.buildLighthouse(scene, spot, i));
+  // Lanterns are far apart. Only the closest lit tower illuminates the foreground.
+  const beaconLight=new THREE.PointLight(0xffc46e,0,70,1.5);
+  scene.add(beaconLight);
   const routePts = Vale.buildRoute(scene);
   const motes = Vale.buildStarfire(scene);
   const fireflies = Vale.buildFireflies(scene);
@@ -108,6 +111,7 @@
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
+    titlePainted=false;
   });
 
   const titleEl = document.getElementById('title');
@@ -220,6 +224,7 @@
       saved=null;
     }
     if(saved)restore(saved);
+    clock.getDelta();
     started=true;
     titleEl.style.display='none';
     checkpoint();
@@ -350,7 +355,6 @@
     t.lit = true;
     t.lampMat.color.set(0xffd98a);
     t.beam.visible = true;
-    t.light.intensity = 2.2;
     litCount += 1;
     towerPips[route.indexOf(t)].classList.add('lit');
   }
@@ -466,7 +470,7 @@
       camYaw = 2.65; camPitch = 0.3; camDist = 15;
     } else if (name === 'tower') {
       const t = towers[0];
-      t.lit = true; t.lampMat.color.set(0xffd98a); t.beam.visible = true; t.light.intensity = 2.2;
+      t.lit = true; t.lampMat.color.set(0xffd98a); t.beam.visible = true;
       litCount = 1; towerPips[0].classList.add('lit');
       player.pos.set(t.spot.x + 8, 0, t.spot.z - 13.86);
       player.heading = Math.PI + 2.62;
@@ -532,9 +536,10 @@
         if(items) nearby.push(...items);
       }
   }
+  let titlePainted=false;
   function step() {
     requestAnimationFrame(step);
-    if(paused) return;
+    if(paused || (!started && titlePainted)) return;
     const dt = Math.min(clock.getDelta(), 0.05);
     const t = clock.elapsedTime;
     if (started && !finished) elapsed += dt;
@@ -623,7 +628,15 @@
     if (nearbyTower) promptEl.textContent=tr('E · Light ','E · 点亮')+towerName(nearbyTower.spot);
     else if(atTree) promptEl.textContent=finished && starCount>=12 ?
       tr('E · Deliver the final letter','E · 送出最后一封信') : tr('Final letter · 5 lights + 12 starfire','送信条件 · 点亮五塔，收集 12 颗星火');
+    let nearestLight=70;
+    beaconLight.intensity=0;
     towers.forEach((tw, i) => {
+      const dist=Math.hypot(tw.spot.x-player.pos.x,tw.spot.z-player.pos.z);
+      if(tw.lit && dist<nearestLight){
+        nearestLight=dist;
+        beaconLight.position.set(tw.spot.x,tw.topY,tw.spot.z);
+        beaconLight.intensity=2.2*Math.min(1,(70-dist)/15);
+      }
       if (tw.beam.visible) tw.beam.material.opacity = 0.13 + Math.sin(t * 1.6 + i) * 0.035;
     });
 
@@ -664,6 +677,7 @@
     if (mapTick > 0.12) { mapTick = 0; drawMinimap(); }
 
     renderer.render(scene, camera);
+    titlePainted=true;
   }
   drawMinimap();
   step();
