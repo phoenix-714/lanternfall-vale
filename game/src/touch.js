@@ -29,7 +29,15 @@ function valeTouch(actions) {
     if(finger===e.pointerId)reset();
   };
   for(const button of pad.querySelectorAll('button')){
-    button.onclick=()=>actions[button.id]();
+    // Android only synthesizes a click for the primary finger.
+    button.onpointerdown=e=>{
+      if(e.pointerType!=='touch')return;
+      e.preventDefault();
+      actions[button.id]();
+    };
+    button.onclick=e=>{
+      if(!e.detail || (e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents))actions[button.id]();
+    };
   }
   pad.oncontextmenu=e=>e.preventDefault();
   return {axis,reset};

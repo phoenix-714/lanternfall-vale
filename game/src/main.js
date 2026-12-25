@@ -89,7 +89,11 @@
   document.body.classList.toggle('touch',mobile);
   const touch=valeTouch({
     jump:()=>{if(started&&!paused)jumpBuffer=.14;},
-    use:()=>{if(started&&!paused)tryLightTower();},
+    use:()=>{
+      if(!started||paused)return;
+      if(litCount && !nearAction())openLetters();
+      else tryLightTower();
+    },
     menu:()=>setPaused(true),chart:()=>openMap()
   });
   addEventListener('orientationchange',clearInput);
@@ -265,7 +269,7 @@
       ['#read','Letters · B','山谷来信 · B'],
       ['#home','Return to village','返回村庄'],
       ['#photo','Hide HUD · P','隐藏界面 · P'],
-      mobile?['#camera-keys','E to interact · B for letters below','E 互动 · 下方 B 按钮读信']:['#camera-keys','I J K L · Camera   /   R · Recenter   /   − + · Zoom','I J K L 旋转视角 · R 回正 · − + 缩放'],
+      mobile?['#camera-keys','Use the lower right button to interact or read','右下角点灯、寄信或读信']:['#camera-keys','I J K L · Camera   /   R · Recenter   /   − + · Zoom','I J K L 旋转视角 · R 回正 · − + 缩放'],
     ];
     for (const [sel,en,zh] of labels) document.querySelector(sel).textContent=tr(en,zh);
     document.querySelector('#hint').innerHTML=tr(
@@ -562,7 +566,7 @@
     } else if (!delivered) {
       targetEl.textContent=tr('✉ Gather '+(12-starCount)+' more for the Great Tree','✉ 再收集 '+(12-starCount)+' 颗星火前往巨树');
     } else {
-      targetEl.textContent=starCount===30 ? tr('✦ Vale restored · B Read your reply','✦ 山谷重明 · B 读回信') :
+      targetEl.textContent=mobile?tr('✉ Delivered · Mail','✉ 已送达 · 点读信'):starCount===30 ? tr('✦ Vale restored · B Read your reply','✦ 山谷重明 · B 读回信') :
         tr('✉ Delivered · B Read your reply','✉ 送达 · B 读回信');
     }
   }
@@ -576,6 +580,13 @@
     towerPips[route.indexOf(t)].classList.add('lit');
   }
 
+  const actButton=document.querySelector('#use');
+  function nearAction(){
+    if(post.near(player.pos))return tr('Send','寄信');
+    if(finished&&!delivered&&starCount>=12&&treeDistance()<12)return tr('Send','送信');
+    if(nearestUnlitTower())return tr('Light','点灯');
+    return '';
+  }
   function tryLightTower() {
     if(post.near(player.pos)){
       post.release();courier.greet();checkpoint();
@@ -606,7 +617,7 @@
         }
         camPitch=-.105;camDist=23;
       }
-      toast(tr('✉ A letter for you · B to read','✉ 巨树下有一封给你的信 · B 拆开'));
+      toast(mobile?tr('✉ Tap Mail to open your reply','✉ 点右下角「读信」拆开回信'):tr('✉ A letter for you · B to read','✉ 巨树下有一封给你的信 · B 拆开'));
       checkpoint();drawMinimap();
       return;
     }
@@ -621,7 +632,7 @@
       document.querySelector(".task").textContent = tr('All five towers shine. Explore freely.','五座灯塔已点亮，自由探索吧。');
       toast(tr('✦ The vale is lit ✦  ' + mins + ' min · ' + starCount + ' starfire','✦ 山谷重明 · '+mins+' 分钟 · '+starCount+' 颗星火'));
     } else {
-      toast(towerName(t.spot)+tr(' is lit · ','已点亮 · ')+litCount+' / 5'+tr(' · B Read',' · B 读信'));
+      toast(towerName(t.spot)+tr(' is lit · ','已点亮 · ')+litCount+' / 5'+(mobile?tr(' · Mail',' · 点读信'):tr(' · B Read',' · B 读信')));
     }
   }
 
@@ -905,7 +916,7 @@
         checkpoint();
         starEl.textContent = String(starCount);
         if (starCount === motes.length) toast(tr('✦ All starfire gathered','✦ 集齐所有星火'));
-        else if (starCount === 1) toast(tr('✦ Starfire collected · Press E at the tower','✦ 星火入灯 · 到塔下按 E 点亮'));
+        else if (starCount === 1) toast(mobile?tr('✦ Tap Light near a tower','✦ 星火入灯 · 靠近灯塔点「点灯」'):tr('✦ Starfire collected · Press E at the tower','✦ 星火入灯 · 到塔下按 E 点亮'));
         else if (starCount % 6 === 0) toast(tr('✦ Lantern glow · ','✦ 提灯亮度 · ') + starCount + ' / 30');
       }
     }
@@ -918,12 +929,18 @@
     const nearbyTower=nearestUnlitTower();
     const atTree=treeDistance()<12 && !delivered;
     promptEl.style.display = started && (nearbyTower || atTree) ? 'block' : 'none';
-    if (nearbyTower) promptEl.textContent=tr('E · Light ','E · 点亮')+towerName(nearbyTower.spot);
+    if (nearbyTower) promptEl.textContent=(mobile?tr('Light ','点亮'):tr('E · Light ','E · 点亮'))+towerName(nearbyTower.spot);
     else if(atTree) promptEl.textContent=finished && starCount>=12 ?
-      tr('E · Deliver the final letter','E · 送出最后一封信') : tr('Final letter · 5 lights + 12 starfire','送信条件 · 点亮五塔，收集 12 颗星火');
+      (mobile?tr('Deliver the final letter','送出最后一封信'):tr('E · Deliver the final letter','E · 送出最后一封信')) : tr('Final letter · 5 lights + 12 starfire','送信条件 · 点亮五塔，收集 12 颗星火');
     if(started&&post.near(player.pos)){
       promptEl.style.display='block';
-      promptEl.textContent=tr('E · Release the forgotten mail','E · 寄出旧驿站的信');
+      promptEl.textContent=mobile?tr('Send the lost mail','寄出旧驿站的信'):tr('E · Release the forgotten mail','E · 寄出旧驿站的信');
+    }
+    if(mobile && started){
+      const action=nearAction();
+      const label=action || (litCount ? tr('Mail','读信') : tr('Act','互动'));
+      if(actButton.textContent!==label)actButton.textContent=label;
+      actButton.classList.toggle('ready',!!action);
     }
     post.update(player.pos,dt,t,calm,low);
     let nearestLight=70;

@@ -29,6 +29,11 @@ with sync_playwright() as w:
     r=p.locator('#stick').bounding_box()
     x,y=r['x']+r['width']/2,r['y']+r['height']/2
     send('Start',(1,x,y))
+    j=p.locator('#jump').bounding_box()
+    jump=(2,j['x']+26,j['y']+26)
+    send('Start',(1,x,y),jump)
+    send('End',jump)
+    assert p.evaluate('run(3)[1]-run(25)[1]')>.1
     send('Move',(1,x,y-50))
     assert p.evaluate('run(10)[2]')<102
     send('Start',(1,x,y-50),(2,420,150))
@@ -46,7 +51,7 @@ with sync_playwright() as w:
     tap('#use')
     tap('#chart')
     assert p.locator('#atlas').is_visible()
-    tap('#places button:last-child')
+    p.locator('#places button:last-child').tap()
     tap('#menu')
     assert p.locator('#pause').is_visible()
     tap('#resume')

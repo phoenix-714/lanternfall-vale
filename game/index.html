@@ -154,7 +154,20 @@
   .touch #target {font-size:12px;white-space:normal}
   .touch #toast,.touch #prompt {top:68px;bottom:auto;font:14px system-ui;max-width:80vw;width:max-content;white-space:normal;padding:6px 10px}
   .touch #prompt {top:111px}
-  .touch #pause {overflow:auto;max-height:90dvh;box-sizing:border-box}
+  .touch #pause {overflow:auto;max-height:100dvh;box-sizing:border-box}
+
+  .touch #atlas nav {width:min(44vw,330px);overscroll-behavior:contain}
+  .touch #map-sheet {width:min(48vw,81vh,640px)}
+  .touch #atlas button,.touch #pause button,.touch #letters button {min-height:42px;font-size:14px}
+  .touch #places button:last-child {position:sticky;bottom:0;background:#403454}
+  @media(orientation:portrait){
+    .touch #atlas {flex-direction:column;gap:2vh}
+    .touch #map-sheet {width:min(80vw,40vh)}
+    .touch #atlas nav {width:89vw;max-height:51vh;grid-template-columns:1fr 1fr}
+    .touch #places :is(h2,div,small,p,button:last-child) {grid-column:1/-1}
+    .touch #atlas button {font-size:13px;padding:5px}
+  }
+  #pad #use.ready {background:#ffe3a3;color:#402444;box-shadow:0 0 18px #ffc65cb0}
 </style>
 </head>
 <body class="intro">
