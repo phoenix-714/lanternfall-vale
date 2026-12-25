@@ -477,7 +477,7 @@
           const z = (gy * cell / S - 0.5) * Vale.SIZE;
           const h = Vale.heightAt(x, z);
           if (h <= Vale.WATER_Y) continue;
-          mapCtx.fillStyle = Brook.distance(x,z)<0 ? '#58b6cc' : h > 31 ? '#cfd6ea' : h > 15 ? '#6d8a62' : '#4d7a4a';
+          mapCtx.fillStyle = Brook.distance(x,z)<0 ? '#58b6cc' : Vale.snowAt(x,z)>.54 || h > 31 ? '#cfd6ea' : h > 15 ? '#6d8a62' : '#4d7a4a';
           mapCtx.fillRect(gx * cell, gy * cell, cell, cell);
         }
       }
@@ -533,7 +533,11 @@
   function applyShot(name) {
     started = true;
     titleEl.style.display = 'none';
-    if (name === 'brook') {
+    if (name === 'snow') {
+      player.pos.set(85,0,-75);
+      player.heading=Math.PI;
+      camYaw=.07;camPitch=.045;camDist=17;
+    } else if (name === 'brook') {
       player.pos.set(Brook.bridge.x-2,0,20);
       player.heading=Math.PI/2;
       camYaw=-.44;camPitch=.33;camDist=12;
@@ -737,7 +741,7 @@
     fireflies.rotation.y = t * 0.004;
 
     // camera: orbit behind the courier, kept above the terrain
-    focus.copy(player.pos); focus.y += shot==='tower'||shot==='vale' ? 5.2 : 2.65;
+    focus.copy(player.pos); focus.y += shot==='tower'||shot==='vale'||shot==='snow' ? 5.2 : 2.65;
     const bx = Math.sin(camYaw) * Math.cos(camPitch);
     const bz = Math.cos(camYaw) * Math.cos(camPitch);
     const by = Math.sin(camPitch);

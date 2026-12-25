@@ -28,14 +28,21 @@ const Vale = (() => {
   // Landmarks the height field is flattened around, so buildings sit level.
   const VILLAGE = { x: 0, z: 96, r: 46 };
   const TOWERS = [
-    { x: -118, z: 58,  name: 'Westshore Light' },
-    { x: 122,  z: 66,  name: 'Emberpoint Light' },
-    { x: -84,  z: -74, name: 'Pinefall Light' },
-    { x: 88,   z: -96, name: 'Snowcap Light' },
-    { x: 0,    z: -148, name: 'Northstar Light' },
+    { x: -118, z: 58,  name: 'Westshore Light', color:0xc2503e },
+    { x: 122,  z: 66,  name: 'Emberpoint Light', color:0xe27e35 },
+    { x: -84,  z: -74, name: 'Pinefall Light', color:0x337e70 },
+    { x: 88,   z: -96, name: 'Snowcap Light', color:0x4776b5 },
+    { x: 0,    z: -148, name: 'Northstar Light', color:0x7763a4 },
   ];
   const GREAT_TREE = { x: 0, z: -18, r: 16 };
 
+  // Wind deposits snow along the ridge, down to the sheltered Snowcap basin.
+  function snowAt(x,z) {
+    const nx=Math.max(0,Math.min(1,(x+10)/101));
+    const spine=-152+nx*54;
+    const d=Math.hypot(x+10-101*nx,z-spine);
+    return THREE.MathUtils.smoothstep(43-d+3*Math.sin(x*.18)+2*Math.cos(z*.31),0,22);
+  }
   function rawHeight(x, z) {
     const d = Math.hypot(x, z) / (SIZE * 0.5);
     const island = Math.max(0, 1 - Math.pow(d, 2.6));
@@ -193,6 +200,11 @@ const Vale = (() => {
       else if (h > 21) tmp.copy(cRock).lerp(cSnow, (h - 21) / 9);
       else tmp.copy(cGrass).lerp(cMeadow, fbm(x * 0.05, z * 0.05));
       if (slope > 1.7 && h > 2.4) tmp.lerp(cRock, Math.min(0.85, (slope - 1.7) / 2.4));
+      if(h>2.1) {
+        tmp.lerp(cSnow,snowAt(x,z)*.96);
+        const ember=THREE.MathUtils.smoothstep(48-Math.hypot(x-122,z-66),0,44);
+        if(ember>0)tmp.lerp(new THREE.Color(0xc78b4f),ember*.69);
+      }
       const shade = 0.92 + hash2(Math.round(x), Math.round(z)) * 0.16;
       colors[i * 3] = tmp.r * shade; colors[i * 3 + 1] = tmp.g * shade; colors[i * 3 + 2] = tmp.b * shade;
     }
@@ -244,6 +256,7 @@ const Vale = (() => {
       v.set(t.x,t.h,t.z);m.compose(v,q,sc);crowns.setMatrixAt(i,m);
       const green=new THREE.Color(0x346b63).lerp(new THREE.Color(0x679469),hash2(i,75));
       green.lerp(new THREE.Color(0xa7b8bd),Math.max(0,(t.h-17)/12));
+      green.lerp(new THREE.Color(0xd2e4ef),snowAt(t.x,t.z)*.88);
       crowns.setColorAt(i,green);
     });
     scene.add(trunks, crowns);
@@ -410,7 +423,7 @@ const Vale = (() => {
     const g = new THREE.Group();
     const baseY = heightAt(spot.x, spot.z);
     pillar(spot.x, spot.z, 2.4, 20);
-    const bands = [0xf2ead8, 0xc2503e, 0xf2ead8, 0xc2503e, 0xf2ead8];
+    const bands = [0xf2ead8, spot.color, 0xf2ead8, spot.color, 0xf2ead8];
     let y = 0;
     bands.forEach((color, i) => {
       const h = 3.4 - i * 0.16;
@@ -430,6 +443,22 @@ const Vale = (() => {
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.02, 14, 12), lampMat);
     lamp.position.y = y + 1.75;
     g.add(lamp);
+    const railMaterial=new THREE.MeshLambertMaterial({color:0x493e52});
+    const pillars=new THREE.InstancedMesh(new THREE.CylinderGeometry(.068,.082,2.2,6),railMaterial,8);
+    const frame=new THREE.Matrix4();
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      frame.makeTranslation(Math.cos(a)*1.31,y+1.6,Math.sin(a)*1.31);
+      pillars.setMatrixAt(i,frame);
+    }
+    g.add(pillars);
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(1.89,.087,5,20),railMaterial);
+    rim.rotation.x=Math.PI/2;rim.position.y=y+1.11;
+    g.add(rim);
+    const finial=new THREE.Mesh(new THREE.OctahedronGeometry(.41),
+      new THREE.MeshBasicMaterial({color:0xffce83}));
+    finial.position.y=y+4.48;
+    g.add(finial);
     const cap = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.7, 12),
       new THREE.MeshLambertMaterial({ color: 0x3c3a52 }));
     cap.position.y = y + 3.35;
@@ -585,7 +614,7 @@ const Vale = (() => {
 
   return {
     solids, SIZE, WATER_Y, VILLAGE, TOWERS, GREAT_TREE, ROUTE_ORDER,
-    heightAt, routePoints,
+    heightAt, routePoints, snowAt,
     buildSky, buildTerrain, buildForest, buildVillage, buildGreatTree,
     buildLighthouse, buildRoute, buildStarfire, buildFireflies,
   };

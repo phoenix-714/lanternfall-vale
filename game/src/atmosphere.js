@@ -75,6 +75,15 @@ const Dusk = (() => {
     }
     flowers.computeBoundingSphere();
     scene.add(flowers);
+    const snow=new THREE.BufferGeometry();
+    const flakes=new THREE.BufferAttribute(new Float32Array(420*3),3);
+    snow.setAttribute('position',flakes);
+    const drift=new THREE.Points(snow,new THREE.PointsMaterial({
+      color:0xfffaff, size:.12, transparent:true, depthWrite:false, map:soft
+    }));
+    drift.frustumCulled=false;
+    drift.name='snowfall';
+    scene.add(drift);
     const wave=new THREE.Mesh(new THREE.RingGeometry(.93,1,64),
       new THREE.MeshBasicMaterial({transparent:true,color:0xffda81,depthWrite:false,side:THREE.DoubleSide}));
     wave.rotation.x=-Math.PI/2; scene.add(wave);
@@ -89,6 +98,19 @@ const Dusk = (() => {
     const crown=halo(courier.root,1.8,0xffe3ab,2.48);
     let last=0,age=10,release=0;
     return (pos,ground,t,dt,stars,lit,delivered)=>{
+      const cold=Vale.snowAt(pos.x,pos.z);
+      drift.visible=cold>.005;
+      if(drift.visible){
+        drift.material.opacity=cold;
+        for(let i=0;i<flakes.count;i++){
+          // Wrap a world-aligned volume so snow does not follow the player.
+          const dx=(i*13.117+Math.sin(t*.6+i)*1.8-pos.x+2048)%32-16;
+          const dz=(i*5.218+Math.sin(t*.75+i*7)-pos.z+2048)%32-16;
+          const dy=((i*9.447-t*(1+i%7*.13)-pos.y)%18+18)%18-4;
+          flakes.setXYZ(i,pos.x+dx,pos.y+dy,pos.z+dz);
+        }
+        flakes.needsUpdate=true;
+      }
       crown.visible=stars===30;
       crown.material.opacity=.36+.1*Math.sin(2*t);
       paper.visible=caps.visible=delivered;

@@ -12,7 +12,7 @@ with sync_playwright() as w:
     out=Path('playtest')
     out.mkdir(exist_ok=True)
     for name in (sys.argv[1:] or ['brook','gate','tower','vale']):
-        assert name in ('brook','gate','tower','vale','village')
+        assert name in ('brook','gate','tower','vale','village','snow')
         page.goto(Path('game/index.html').resolve().as_uri()+'?shot='+name+'&photo',timeout=180000)
         assert not errors, errors
         assert not page.locator('#quest').is_visible()

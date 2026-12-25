@@ -50,6 +50,7 @@
   for(const i of Vale.ROUTE_ORDER.slice(1)){
     const t=Vale.TOWERS[i];
     walk(t.x,t.z,7);
+    if(world.getObjectByName('snowfall').visible!==[3,4].includes(i))throw Error('biome '+i);
     if(document.querySelector('#prompt').style.display!=='block')throw Error('prompt');
     key('KeyE');key('KeyE',false);framesN(4);
     key('KeyB');key('KeyB',false);
