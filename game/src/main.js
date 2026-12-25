@@ -145,7 +145,7 @@
   });
 
   const titleEl = document.getElementById('title');
-  const letters=createLetters(towers,tr,towerName);
+  const letters=createLetters(towers,tr,towerName,gifts);
   function openLetters() {
     setPaused(true);
     pauseMenu.hidden=true;
@@ -412,6 +412,7 @@
     setPaused(false);
     drawMinimap();
   }
+  let paperMap;
   function openMap() {
     setPaused(true);
     pauseMenu.hidden=true;
@@ -419,8 +420,16 @@
     drawMinimap();
     const sheet=document.getElementById('map-sheet').getContext('2d');
     const size=sheet.canvas.width;
-    sheet.drawImage(mapCtx.canvas,0,0,size,size);
+    if(!paperMap)paperMap=makeAtlas(routePts,gifts,shelfPath);
+    sheet.drawImage(paperMap,0,0,size,size);
     const coord=x=>(x/Vale.SIZE+.5)*size;
+    for(const m of motes){
+      const p=m.mesh.position;
+      if(m.taken||(!finished&&Math.hypot(p.x-player.pos.x,p.z-player.pos.z)>24))continue;
+      sheet.save();sheet.translate(coord(p.x),coord(p.z));sheet.rotate(Math.PI/4);
+      sheet.fillStyle='#fff5a7';sheet.strokeStyle='#805341';sheet.lineWidth=2;
+      sheet.fillRect(-5,-5,10,10);sheet.strokeRect(-5,-5,10,10);sheet.restore();
+    }
     places.replaceChildren();
     const h=document.createElement('h2');
     h.textContent=tr('Choose a destination','选择目的地');
@@ -447,9 +456,11 @@
       button((i+1)+'   '+label(o)+' · '+metres+tr(' m',' 米')+(lit?' ✓':''),
         ()=>{waypoint=o;},o===current?'selected':lit?'done':'');
     });
+    sheet.save();
+    sheet.translate(coord(player.pos.x),coord(player.pos.z));sheet.rotate(Math.PI-player.heading);
     sheet.fillStyle='#ff8247';sheet.strokeStyle='#fff4dc';sheet.lineWidth=3;
-    sheet.beginPath();sheet.arc(coord(player.pos.x),coord(player.pos.z),8,0,Math.PI*2);
-    sheet.fill();sheet.stroke();
+    sheet.beginPath();sheet.moveTo(0,-23);sheet.lineTo(12,12);sheet.lineTo(0,7);sheet.lineTo(-12,12);
+    sheet.closePath();sheet.fill();sheet.stroke();sheet.restore();
     const note=document.createElement('small');
     note.textContent=tr('Mint trails · Optional walks','青色支路 · 可自由探索');
     note.style.color='#9ce1d7';

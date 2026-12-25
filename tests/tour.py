@@ -101,6 +101,12 @@ with sync_playwright() as w:
     assert p.locator('#towers .lit').count()==5
     if sides:
         assert p.evaluate("JSON.parse(localStorage.getItem('lanternfall.vale.journey.v1')).gifts")==[True,True]
+        p.evaluate("key('KeyB');key('KeyB',false)")
+        for i,phrase in [(2,'自己的树枝'),(3,'多烤一个')]:
+            p.locator('#letters nav button').evaluate_all('(els,i)=>els.find(el=>+el.value===i).click()',i)
+            assert phrase in p.locator('#letters p').inner_text()
+        p.screenshot(path=out/'letter.jpg',quality=88)
+        p.evaluate("key('Escape');key('Escape',false)")
     journey=Path('tests/journey.js').read_text()
     p.evaluate(journey[:journey.index('  walk(Brook.bridge')] + """
       const stars=world.children.filter(o=>o.geometry?.type==='OctahedronGeometry' && o.geometry.parameters.radius===.42);
