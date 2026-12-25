@@ -58,6 +58,7 @@
   const overlook=buildOverlook(scene,towers);
   const shelfPath=Vale.overlookPath();
   const post=buildPosthouse(scene,tree);
+  plantGardens(scene);
   const gifts=makeKeepsakes(scene,tree,tr);
   const fireflies = Vale.buildFireflies(scene);
 

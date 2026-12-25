@@ -61,7 +61,7 @@ const Brook = (() => {
       boards.setMatrixAt(i,m);
     }
     scene.add(boards);
-    const rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1),
+    const rocks=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),
       new THREE.MeshLambertMaterial({flatShading:true}),160);
     const leaves=new THREE.InstancedMesh(new THREE.ConeGeometry(.12,1,4),
       new THREE.MeshLambertMaterial({flatShading:true}),800);
@@ -100,7 +100,7 @@ const Brook = (() => {
       new THREE.MeshBasicMaterial({color:0xbaf4e4,transparent:true,opacity:.68}),100);
     glints.frustumCulled=false;scene.add(glints);
     return (t,pos,low)=>{
-      const close=Math.hypot(pos.x-13,pos.z-20)<(low?65:115);
+      const close=Math.hypot(pos.x-13,pos.z-20)<(low?50:76);
       glints.visible=leaves.visible=rocks.visible=close;
       if(!close)return;
       for(let i=0;i<100;i++){
