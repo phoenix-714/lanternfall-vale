@@ -1,0 +1,23 @@
+// Use the same procedural geometry as the offline page.
+const THREE = require('../game/vendor/three.min.js');
+const source = require('fs').readFileSync('game/src/world.js','utf8');
+const V = require('vm').runInNewContext(source+'; Vale',{THREE});
+const scene = new THREE.Scene();
+V.buildVillage(scene);
+V.buildForest(scene);
+V.buildGreatTree(scene);
+V.TOWERS.forEach((t,i)=>V.buildLighthouse(scene,t,i));
+const pts=V.buildRoute(scene);
+let slope=0;
+for(let i=1;i<pts.length;i++) {
+  const p=pts[i-1],q=pts[i];
+  slope=Math.max(slope,Math.abs(p.y-q.y)/Math.hypot(p.x-q.x,p.z-q.z));
+  for(const o of V.solids) {
+    const d=q.clone().sub(p);d.y=0;
+    const a=THREE.MathUtils.clamp(((o.x-p.x)*d.x+(o.z-p.z)*d.z)/d.lengthSq(),0,1);
+    const clearance=Math.hypot(p.x+a*d.x-o.x,p.z+a*d.z-o.z)-(o.radius||Math.hypot(o.w,o.d));
+    if(clearance<.8)throw Error('trail blocked at '+i);
+  }
+}
+if(slope>.7)throw Error('trail too steep');
+console.log(pts.length+' route points, maximum grade '+slope.toFixed(3));

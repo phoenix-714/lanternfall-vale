@@ -60,7 +60,7 @@ const Vale = (() => {
   }
 
   const flatSpots = [
-    { ...VILLAGE, h: 4.4 },
+    { ...VILLAGE, r:84, h: 4.4 },
     { ...GREAT_TREE, h: 6.2 },
     ...TOWERS.map(t => ({ x: t.x, z: t.z, r: 17, h: Math.max(4.6, rawHeight(t.x, t.z)) })),
   ];
@@ -74,8 +74,12 @@ const Vale = (() => {
   // The starfire route: village -> west -> pinefall -> northstar -> snowcap -> emberpoint.
   const ROUTE_ORDER = [null, 0, 2, 4, 3, 1];
   function routePoints() {
-    const pts = [new THREE.Vector3(VILLAGE.x, 0, VILLAGE.z)];
-    for (const i of ROUTE_ORDER.slice(1)) pts.push(new THREE.Vector3(TOWERS[i].x, 0, TOWERS[i].z));
+    const pts = [new THREE.Vector3(-3.6, 0, VILLAGE.z+2)];
+    // The inner arc passes beside each door, inside the interaction radius.
+    for (const i of ROUTE_ORDER.slice(1)) {
+      const {x,z}=TOWERS[i], k=1-6/Math.hypot(x,z);
+      pts.push(new THREE.Vector3(x*k,0,z*k));
+    }
     const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.35);
     return curve.getPoints(220).map(p => new THREE.Vector3(p.x, heightAt(p.x, p.z), p.z));
   }
@@ -170,6 +174,7 @@ const Vale = (() => {
 
   function buildForest(scene) {
     const spots = [];
+    const trail = routePoints();
     for (let i = 0; i < 2600 && spots.length < 640; i++) {
       const x = (hash2(i, 11) - 0.5) * SIZE * 0.94;
       const z = (hash2(i, 12) - 0.5) * SIZE * 0.94;
@@ -178,6 +183,7 @@ const Vale = (() => {
       if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < 30) continue;
       if (TOWERS.some(t => Math.hypot(x - t.x, z - t.z) < 13)) continue;
       if (Math.hypot(x - GREAT_TREE.x, z - GREAT_TREE.z) < 15) continue;
+      if (trail.some(p => Math.hypot(x-p.x,z-p.z)<3.8)) continue;
       spots.push({ x, z, h, s: 0.75 + hash2(i, 13) * 0.9, r: hash2(i, 14) * Math.PI * 2 });
     }
     const trunkG = new THREE.CylinderGeometry(0.22, 0.34, 2.2, 6);
@@ -261,6 +267,8 @@ const Vale = (() => {
       const a = (i / ring) * Math.PI * 2 + 0.22;
       const r = 17 + (i % 3) * 5.5;
       const x = VILLAGE.x + Math.cos(a) * r, z = VILLAGE.z + Math.sin(a) * r * 0.88;
+      // Keep the western gate open.
+      if (x < -10 && Math.abs(z-96-.29*x)<6) continue;
       scene.add(house(x, z, -a - Math.PI / 2 + (hash2(i, 31) - 0.5) * 0.5, 0.9 + hash2(i, 32) * 0.45, palette[i % palette.length]));
     }
     // plaza well + banner poles
@@ -382,6 +390,37 @@ const Vale = (() => {
 
   function buildRoute(scene) {
     const pts = routePoints();
+    // A pair of low gateposts frames the first stretch of the trail.
+    const gate = pts[6];
+    const timber = new THREE.MeshLambertMaterial({color:0x704637});
+    for (const sign of [-1,1]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(.38,4.8,.42),timber);
+      post.position.set(gate.x,gate.y+2.4,gate.z+sign*3.7);
+      pillar(post.position.x,post.position.z,.28,4.8);
+      scene.add(post);
+      const silk = new THREE.Mesh(new THREE.BoxGeometry(.12,2.2,1.05),
+        new THREE.MeshLambertMaterial({color:0xb84f41}));
+      silk.position.set(.12,.94,sign*.83);
+      post.add(silk);
+      const seal = new THREE.Mesh(new THREE.OctahedronGeometry(.32),
+        new THREE.MeshBasicMaterial({color:0xffda8c}));
+      seal.position.set(.11,0,0);
+      silk.add(seal);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(.68,.35,10.4),timber);
+    lintel.position.set(gate.x,gate.y+4.83,gate.z);
+    scene.add(lintel);
+    // Paired rows of paving set into the approach to the gate.
+    const path = new THREE.InstancedMesh(new THREE.CylinderGeometry(.87,.93,.13,7),
+      new THREE.MeshLambertMaterial({color:0xc7b396}),54);
+    const slab = new THREE.Matrix4();
+    for(let i=0;i<54;i++){
+      const f=i/54*12, j=Math.floor(f), p=pts[j].clone().lerp(pts[j+1],f-j);
+      const x=p.x+(i%2?.25:-.25), z=p.z+(i%2?-.83:.83);
+      slab.makeRotationY(i*1.73).setPosition(x,heightAt(x,z)+.02,z);
+      path.setMatrixAt(i,slab);
+    }
+    scene.add(path);
     // glowing stepping stones along the starfire route
     const stoneG = new THREE.SphereGeometry(0.42, 8, 6);
     const stoneM = new THREE.MeshBasicMaterial({ color: 0xffb066 });
