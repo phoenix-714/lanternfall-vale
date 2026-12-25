@@ -149,7 +149,9 @@
       const dist = 9 + rand() * 22;
       const x = a[0] + Math.cos(ang) * dist;
       const z = a[1] + Math.sin(ang) * dist;
-      LV.STARFIRE.push({ x, z, y: Math.max(LV.waterAt(x, z), LV.groundAt(x, z)) + 1.6 });
+      // The original eleventh point was inside a wall. Preserve save indices.
+      const px = i === 10 ? 7 : x, pz = i === 10 ? 59.6 : z;
+      LV.STARFIRE.push({ x:px, z:pz, y:Math.max(LV.waterAt(px,pz),LV.groundAt(px,pz))+1.6 });
     }
   })();
 
@@ -311,49 +313,46 @@
 
   // ---------- Village houses with warm lattice windows ----------
   LV.windowMats = [];
-  function buildHouse(x, z, ry, roofMat) {
-    const g = new THREE.Group();
-    const baseY = heightAt(x, z);
-    g.position.set(x, baseY, z);
-    g.rotation.y = ry;
-    g.add(box(7, 4.2, 6, M.cream, 0, 2.1, 0));
-    g.add(box(7.6, 0.5, 6.6, M.woodDark, 0, 4.4, 0));
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 3.0, 4), roofMat);
-    roof.position.y = 6.1; roof.rotation.y = Math.PI / 4; roof.scale.set(1.15, 1, 0.95);
-    g.add(roof);
-    g.add(box(1.4, 2.6, 0.18, M.woodDark, 0, 1.3, 3.05));       // door
-    const winMat = new THREE.MeshBasicMaterial({ color: 0x4a4238 });
-    LV.windowMats.push(winMat);
-    for (const wx of [-2.2, 2.2]) {
-      const win = box(1.5, 1.5, 0.12, winMat, wx, 2.5, 3.04);
-      g.add(win);
-      g.add(box(1.7, 0.14, 0.2, M.wood, wx, 3.35, 3.1));        // awning
-      g.add(box(1.6, 0.4, 0.5, M.wood, wx, 1.55, 3.25));        // flower box
-      for (let f = 0; f < 4; f++) {
-        const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.17, 6, 5), M.blossom);
-        bloom.position.set(wx - 0.55 + f * 0.37, 1.85, 3.3);
-        g.add(bloom);
-      }
-      g.add(box(0.1, 1.5, 0.16, M.woodDark, wx, 2.5, 3.08));    // lattice
-      g.add(box(1.5, 0.1, 0.16, M.woodDark, wx, 2.5, 3.08));
+  // Project onto the nearest local wall. Roof overhangs only occlude the
+  // camera. The same boundary protects imported positions and movement.
+  LV.cottages = [];
+  LV.slidePastCottages = function (p) {
+    if (Math.abs(p.x)>33 || p.z<33 || p.z>93) return;
+    for (const {x,z,c,s,hx,hz} of LV.cottages) {
+      const dx=p.x-x,dz=p.z-z;
+      let u=c*dx-s*dz, v=s*dx+c*dz;
+      if (Math.abs(u)>=hx || Math.abs(v)>=hz) continue;
+      if(hx-Math.abs(u)<hz-Math.abs(v))u=(u<0?-1:1)*(hx+.001);
+      else v=(v<0?-1:1)*(hz+.001);
+      p.x=x+c*u+s*v;
+      p.z=z-s*u+c*v;
     }
-    const chimney = box(0.8, 1.8, 0.8, M.stone, 2.2, 6.4, -1);
-    g.add(chimney);
-    g.userData.cottage=new THREE.Box3().setFromObject(g);
-    return g;
-  }
-
+  };
   function buildVillage() {
+    LV.cottages.length=0;
     const g = new THREE.Group();
-    const rand = mulberry(4242);
+    const slate=new THREE.MeshLambertMaterial({color:0x396665});
+    const plum=new THREE.MeshLambertMaterial({color:0x6a435b});
     const spots = [
-      [-14, 58], [-6, 52], [8, 54], [16, 60], [-18, 72], [14, 74],
-      [-10, 80], [10, 82], [-24, 64], [24, 68], [0, 46],
+      [-15,57,.18,.92,slate],[-5.4,53,.12,.92,M.roof],
+      [7,53,-.12,.95,M.roofBlue],[14,61,-.35,.84,plum],
+      [-16,71,.5,.89,M.roof],[11,71,-.43,.9,slate],
+      [-10,81,.14,1,M.roofBlue],[10,82,-.14,1,M.roof],
+      [-25,64,.46,.83,plum],[-25,52,.24,.91,M.roofBlue],[0,42,0,.97,M.roof]
     ];
-    spots.forEach(([x, z], i) => {
-      g.add(buildHouse(x, z, (rand() - 0.5) * 0.5,
-        i % 3 === 0 ? M.roofBlue : M.roof));
-    });
+    for(const [x,z,angle,scale,roof] of spots){
+      const pane=new THREE.MeshBasicMaterial({color:0x4a4238});
+      LV.windowMats.push(pane);
+      const house=LV.makeCottage(pane,roof);
+      house.position.set(x,heightAt(x,z),z);
+      house.rotation.y=angle;
+      house.scale.setScalar(scale);
+      house.add(box(7.28,2.6,6.21,M.stone,0,-1.33,0));
+      house.userData.cottage=new THREE.Box3().setFromObject(house);
+      g.add(house);
+      LV.cottages.push({x,z,c:Math.cos(angle),s:Math.sin(angle),
+        hx:3.71*scale+.58,hz:3.18*scale+.58});
+    }
     // Well with a little roof at the village heart.
     const well = new THREE.Group();
     well.position.set(0, heightAt(0, 66), 66);
@@ -379,6 +378,7 @@
   }
 
   // ---------- Trees, rocks, flowers ----------
+  LV.buildVillage = buildVillage;
   function buildForest(light) {
     const g = new THREE.Group();
     const rand = mulberry(1357);

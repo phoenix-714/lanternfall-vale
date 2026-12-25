@@ -83,6 +83,7 @@
     grounded: true, swimming: false, speedNorm: 0, lean: 0,
     lanternRaised: false, lanternTimer: 0,
   };
+  LV.slidePastCottages(player.pos);
   player.pos.y = LV.groundAt(player.pos.x, player.pos.z);
   const cam = { yaw: player.heading + Math.PI, pitch: 0.34, dist: 15 };
   let snapView=false;
@@ -430,6 +431,7 @@
     LV.importSave(file, (data) => {
       if (!data) { toast(T().badSave); return; }
       Object.assign(state, data);
+      LV.slidePastCottages(state.pos);
       player.pos.set(state.pos.x, LV.groundAt(state.pos.x, state.pos.z), state.pos.z);
       starViews.forEach((v, i) => { v.visible = !state.starfire[i]; });
       applyProgress(); refreshText(); persist();
@@ -522,6 +524,7 @@
         if (nh - player.pos.y < 2.6 || !player.grounded) {
           player.pos.x = THREE.MathUtils.clamp(nx, -178, 178);
           player.pos.z = THREE.MathUtils.clamp(nz, -178, 178);
+          LV.slidePastCottages(player.pos);
         }
       }
     } else {

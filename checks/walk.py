@@ -109,21 +109,66 @@ def play(page):
         print(name, page.evaluate("tour.progress()"), flush=True)
 
     def walk(point, radius):
+        import heapq
+
         x, z = page.evaluate("tour.position()")
-        for _ in range(140):
-            dx, dz = point["x"] - x, point["z"] - z
-            distance = math.hypot(dx, dz)
-            if distance <= radius:
-                keys()
-                stopped = page.evaluate("tour.run(12)")
-                assert math.dist((x, z), stopped) < 0.001, "Drift after releasing all keys"
-                return
-            direction = DIRECTIONS[round(math.atan2(dx, -dz) * 4 / math.pi) % 8]
-            keys(direction, sprint=distance > 8)
-            # Replan by observed displacement, retaining fine steering near the target.
-            n = max(1, min(30, int((distance - radius) * 0.9)))
-            x, z = page.evaluate("n => tour.run(n)", n)
-        raise AssertionError(f"Blocked at {(x,z)}, target {point}, keys {held}, faults {faults}")
+        target = point["x"], point["z"]
+        homes = page.evaluate("(LV.cottages||[]).map(({x,z,c,s,hx,hz})=>[x,z,c,s,hx,hz])")
+
+        def blocked(px, pz, margin):
+            for cx, cz, c, s, hx, hz in homes:
+                dx, dz = px - cx, pz - cz
+                if abs(dx*c - dz*s) < hx + margin and abs(dx*s + dz*c) < hz + margin:
+                    return True
+            return False
+
+        def waypoints():
+            # Retain the original approach outside village crossings. Only build a
+            # one-metre route if a house is close enough to interfere with steering.
+            dx, dz = target[0] - x, target[1] - z
+            steps = max(1, math.ceil(math.hypot(dx, dz)))
+            if not any(blocked(x + dx*i/steps, z + dz*i/steps, 2) for i in range(steps+1)):
+                return []
+            start = round(x), round(z)
+            queue, previous, cost = [(0, start)], {start: None}, {start: 0}
+            while queue:
+                _, node = heapq.heappop(queue)
+                if math.dist(node, target) <= 0.75:
+                    # Only turn at corners. Walk every segment with actual keys.
+                    corners = []
+                    while previous[node] is not None:
+                        last = previous[node]
+                        step = (node[0] - last[0], node[1] - last[1])
+                        if not corners or corners[-1][1] != step:
+                            corners.append((node, step))
+                        node = last
+                    return [corner for corner, _ in reversed(corners[1:])]
+                for sx, sz in ((1,0),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1)):
+                    nxt = node[0] + sx, node[1] + sz
+                    alt = cost[node] + math.hypot(sx, sz)
+                    if alt >= cost.get(nxt, math.inf) or alt > steps + 60 or blocked(*nxt, 0.85):
+                        continue
+                    previous[nxt], cost[nxt] = node, alt
+                    heapq.heappush(queue, (alt + math.dist(nxt, target), nxt))
+            raise AssertionError(f"No cottage detour to {target}")
+
+        route = waypoints()
+        for goal, tol in [(corner, 0.65) for corner in route] + [(target, radius)]:
+            for _ in range(140):
+                dx, dz = goal[0] - x, goal[1] - z
+                distance = math.hypot(dx, dz)
+                if distance <= tol:
+                    break
+                direction = DIRECTIONS[round(math.atan2(dx, -dz) * 4 / math.pi) % 8]
+                keys(direction, sprint=distance > 8)
+                # Replan by observed displacement, retaining fine steering near the target.
+                n = max(1, min(30, int((distance - tol) * 0.9)))
+                x, z = page.evaluate("n => tour.run(n)", n)
+            else:
+                raise AssertionError(f"Blocked at {(x,z)}, goal {goal}, target {point}, keys {held}, faults {faults}")
+        keys()
+        stopped = page.evaluate("tour.run(12)")
+        assert math.dist((x, z), stopped) < 0.001, "Drift after releasing all keys"
 
     def letter():
         page.wait_for_function("document.querySelector('#letterOverlay').style.display==='flex'",

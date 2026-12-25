@@ -298,7 +298,7 @@
     // Courier arrow.
     ctx.save();
     ctx.translate(C, C);
-    ctx.rotate(Math.atan2(Math.sin(heading), -Math.cos(heading)) + Math.PI);
+    ctx.rotate(Math.atan2(Math.sin(heading), -Math.cos(heading)));
     ctx.fillStyle = "#fff3d6";
     ctx.beginPath();
     ctx.moveTo(0, -9); ctx.lineTo(6, 7); ctx.lineTo(-6, 7); ctx.closePath();
