@@ -52,6 +52,7 @@
   const beaconLight=new THREE.PointLight(0xffc46e,0,70,1.5);
   scene.add(beaconLight);
   const routePts = Vale.buildRoute(scene);
+  const flight = Vale.buildFlight(scene);
   const motes = Vale.buildStarfire(scene);
   const fireflies = Vale.buildFireflies(scene);
 
@@ -769,6 +770,7 @@
       if (tw.beam.visible) tw.beam.material.opacity = 0.13 + Math.sin(t * 1.6 + i) * 0.035;
     });
 
+    flight(finished && !delivered && starCount>=12,t,player.pos);
     dusk(player.pos,groundY,t,dt,starCount,litCount,delivered,wet,surface,pace,calm);
     flow(t);
     // ambient life

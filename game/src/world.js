@@ -85,7 +85,15 @@ const Vale = (() => {
     }
     let h = rawHeight(x, z);
     for (const s of flatSpots) h = flatten(h, x, z, s, s.h);
-    return Brook.carve(x,z,h);
+    h=Brook.carve(x,z,h);
+    // Ease the east bank into the deck. Allow room behind a downhill camera.
+    if(x>23 && x<67){
+      const d=Math.abs(z-20-Math.max(0,x-27)*.34);
+      const weight=THREE.MathUtils.smoothstep(x,23,26)*
+        (1-THREE.MathUtils.smoothstep(x,43,67))*(1-THREE.MathUtils.smoothstep(d,5,18));
+      h=THREE.MathUtils.lerp(h,5.75+(x-24)*.24,weight);
+    }
+    return h;
   }
 
   // The starfire route: village -> west -> pinefall -> northstar -> snowcap -> emberpoint.
@@ -238,6 +246,12 @@ const Vale = (() => {
       if (Math.hypot(x - GREAT_TREE.x, z - GREAT_TREE.z) < 15) continue;
       if (trail.some(p => Math.hypot(x-p.x,z-p.z)<3.8)) continue;
       spots.push({ x, z, h, s: 0.75 + hash2(i, 13) * 0.9, r: hash2(i, 14) * Math.PI * 2 });
+    }
+    // Clear the bridge approach after selection to preserve the rest of the forest.
+    const passage=returnCurve().getSpacedPoints(100);
+    for(let i=spots.length-1;i>=0;i--){
+      const t=spots[i];
+      if(passage.some(p=>Math.hypot(p.x-t.x,p.z-t.z)<3.7))spots.splice(i,1);
     }
     const trunkG = new THREE.CylinderGeometry(0.22, 0.34, 2.2, 6);
     // One swept profile per pine. Share geometry and tint by altitude.
@@ -623,6 +637,47 @@ const Vale = (() => {
     return pts;
   }
 
+  // A paper flock leads back over the footbridge after the fifth light.
+  function returnCurve() {
+    const route = [[116,62],[99,51],[82,41],[60,32],[42,25],[27,20],[10,20],[4,3],[0,-18]];
+    return new THREE.CatmullRomCurve3(route.map(([x,z])=>new THREE.Vector3(x,0,z)));
+  }
+  function buildFlight(scene) {
+    const curve=returnCurve();
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute([
+      0,0,.85, -.23,.14,-.45, 0,-.2,-.72,
+      0,0,.85, .23,.14,-.45, 0,-.2,-.72,
+      0,0,.6, -.23,.14,-.45, -1,.56,-.62,
+      0,0,.6, .23,.14,-.45, 1,.56,-.62
+    ],3));
+    geometry.computeVertexNormals();
+    const flock = new THREE.InstancedMesh(geometry,new THREE.MeshLambertMaterial({
+      color:0xfff1cb,emissive:0xbd8055,side:THREE.DoubleSide,flatShading:true
+    }),21);
+    flock.name='mail-flight';
+    flock.visible=false;
+    scene.add(flock);
+    const pose=new THREE.Object3D();
+    flock.frustumCulled=false;
+    return (visible,time,player)=>{
+      flock.visible=visible;
+      if(!visible)return;
+      for(let i=0;i<flock.count;i++){
+        const u=(i+1+.28*Math.sin(time+i))/22;
+        curve.getPointAt(u,pose.position);
+        const {x,z}=pose.position;
+        const tangent=curve.getTangentAt(u);
+        const near=Math.max(0,1-Math.hypot(x-player.x,z-player.z)/9);
+        pose.position.y=Brook.surface(x,z,heightAt(x,z))+3.7+.42*Math.sin(time*1.7+i)+near*1.8;
+        pose.rotation.set(-.09,Math.atan2(tangent.x,tangent.z),.25*Math.sin(i+time),'YXZ');
+        pose.updateMatrix();
+        flock.setMatrixAt(i,pose.matrix);
+      }
+      flock.instanceMatrix.needsUpdate=true;
+    };
+  }
+
   function buildStarfire(scene) {
     // 30 collectible motes scattered near the route and landmarks
     const pts = routePoints();
@@ -671,6 +726,6 @@ const Vale = (() => {
     solids, SIZE, WATER_Y, VILLAGE, TOWERS, GREAT_TREE, ROUTE_ORDER,
     heightAt, routePoints, snowAt,
     buildSky, buildTerrain, buildForest, buildVillage, buildGreatTree,
-    buildLighthouse, buildRoute, buildStarfire, buildFireflies,
+    buildLighthouse, buildRoute, buildFlight, buildStarfire, buildFireflies,
   };
 })();

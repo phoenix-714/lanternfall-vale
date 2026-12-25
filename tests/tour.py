@@ -61,8 +61,17 @@ with sync_playwright() as w:
     p.evaluate(journey[:journey.index('  walk(Brook.bridge')] + """
       const stars=world.children.filter(o=>o.geometry?.type==='OctahedronGeometry' && o.geometry.parameters.radius===.42);
       for(const m of stars.reverse())if(m.visible&&+document.querySelector('#star-count').textContent<12)walk(m.position.x,m.position.z,1);
+      if(!world.getObjectByName('mail-flight').visible)throw Error('missing flock');
+      walk(99,51,2);walk(82,41,2);walk(60,32,2);walk(42,25,2);walk(27,20,1);
+      orbit((yaw-Math.PI/2)/.0052);framesN(10);
+    }""")
+    shot('bridge')
+    assert p.evaluate('cam.position.distanceTo(cat.position)>12'), 'bridge camera compressed'
+    p.evaluate(journey[:journey.index('  walk(Brook.bridge')] + """
+      walk(Brook.bridge.x,20,.8);walk(10,20,1);walk(4,3,2);
       walk(0,-18,8);
       key('KeyE');key('KeyE',false);framesN(210);
+      if(world.getObjectByName('mail-flight').visible)throw Error('flock after delivery');
       if(world.getObjectByName('sky').material.uniforms.aurora.value<.97)throw Error('finale');
     }""")
     shot('last')
