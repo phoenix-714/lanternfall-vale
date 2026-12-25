@@ -699,6 +699,50 @@
         g.add(lamp);
       }
     }
+    // A single painted falloff serves both paper shades and their pools of light.
+    const paper=document.createElement("canvas");
+    paper.width=paper.height=96;
+    const ctx=paper.getContext("2d"),gradient=ctx.createRadialGradient(48,48,0,48,48,48);
+    for(const [stop,alpha] of [[0,1],[.19,.68],[.46,.24],[.75,.065],[1,0]])
+      gradient.addColorStop(stop,"rgba(255,255,255,"+alpha+")");
+    ctx.fillStyle=gradient;ctx.fillRect(0,0,96,96);
+    const glow=new THREE.CanvasTexture(paper);
+    const count=LV.trailLamps.length,coords=[];
+    const cap=new THREE.InstancedMesh(new THREE.CylinderGeometry(.14,.49,.23,8),M.roof,count*2);
+    const pools=new THREE.InstancedMesh(new THREE.PlaneGeometry(4.8,4.8),
+      new THREE.MeshBasicMaterial({map:glow,color:0xffb34e,transparent:true,opacity:.39,
+        blending:THREE.AdditiveBlending,depthWrite:false}),count);
+    const pose=new THREE.Object3D();
+    LV.trailLamps.forEach((bulb,i)=>{
+      const {x,y,z}=bulb.parent.position;
+      bulb.scale.set(.92,1.34,.92);
+      coords.push(x,y+2.5,z);
+      pose.position.set(x,y+2.96,z);
+      pose.rotation.set(0,0,0);pose.updateMatrix();
+      cap.setMatrixAt(i*2,pose.matrix);
+      pose.position.y=y+2.09;pose.scale.set(.61,.55,.61);
+      pose.rotation.z=Math.PI;pose.updateMatrix();
+      cap.setMatrixAt(i*2+1,pose.matrix);
+      pose.scale.setScalar(1);pose.position.y=y+.095;
+      const normal=new THREE.Vector3(heightAt(x-1,z)-heightAt(x+1,z),2,heightAt(x,z-1)-heightAt(x,z+1));
+      pose.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal.normalize());
+      pose.updateMatrix();pools.setMatrixAt(i,pose.matrix);
+    });
+    const dots=new THREE.BufferGeometry();
+    dots.setAttribute("position",new THREE.Float32BufferAttribute(coords,3));
+    const halos=new THREE.Points(dots,new THREE.PointsMaterial({map:glow,color:0xffb552,
+      size:5.5,transparent:true,opacity:.6,depthWrite:false,blending:THREE.AdditiveBlending}));
+    g.add(cap,pools,halos);
+    // Broken sandstone path from the gate to the old well.
+    const paving=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,.12,7),
+      new THREE.MeshLambertMaterial({color:0xd3ae82}),36);
+    for(let i=0;i<36;i++){
+      const z=87-Math.floor(i/2)*1.08, x=(i%2?1:-1)*.78+.16*Math.sin(i*7);
+      pose.position.set(x,heightAt(x,z)+.018,z);
+      pose.rotation.set(0,.22*Math.sin(i*3),0);pose.scale.set(.75+.12*Math.cos(i),1,.53);
+      pose.updateMatrix();paving.setMatrixAt(i,pose.matrix);
+    }
+    g.add(paving);
     g.name = "bridgeLamps";
     return g;
   }

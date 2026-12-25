@@ -32,6 +32,9 @@ with sync_playwright() as w:
  def tap(q):
   r=p.locator(q).bounding_box()
   p.touchscreen.tap(r['x']+r['width']/2,r['y']+r['height']/2)
+ tap('#btnAct');assert p.evaluate('__lanternfall.player.lanternRaised')
+ tap('#btnJump');assert p.evaluate('run(2);!__lanternfall.player.grounded')
+ p.evaluate('run(30)')
  tap('#openPause');assert p.locator('#pauseOverlay').is_visible()
  tap('#btnResume');tap('#openMap');assert p.locator('#atlasOverlay').is_visible()
  tap('#btnAtlasClose')

@@ -130,7 +130,9 @@
   const mobile=document.body.classList.contains("touch");
   $("openMap").onclick=()=>toggleAtlas(true);
   $("openPause").onclick=()=>togglePause(true);
-  $("btnAct").onpointerdown=e=>{e.preventDefault();interact();};
+  $("btnAct").onpointerdown=e=>{e.preventDefault();
+    if(!nearestInteractable()){player.lanternRaised=true;player.lanternTimer=2.6;}
+    else interact();};
   function clearInput(){
     for(const key in keys)keys[key]=false;
     dragging=false; lastMouse=null;
@@ -205,7 +207,7 @@
     } else if (!state.delivered && starCount() < 12) text = t.questStar(12 - starCount());
     else if (!state.delivered) text = t.questTree;
     else text = t.questFree;
-    $("questText").textContent = mobile ? text.replace("按 E","点「互动」").replace("press E","tap Act") : text;
+    $("questText").textContent = mobile ? text.replace("按 E","靠近后点「点灯」").replace("press E","tap Light") : text;
     $("litCount").textContent = litCount();
     $("starCount").textContent = starCount();
     $("letterCount").textContent = litCount();
@@ -251,7 +253,7 @@
     const warm = litCount() / 5;
     LV.windowMats.forEach((mat, i) => {
       const on = i / Math.max(1, LV.windowMats.length) < warm + 0.12;
-      mat.color.set(on && litCount() > 0 ? 0xffc46b : 0x4a4238);
+      mat.color.set(on && litCount() > 0 ? 0xffdc91 : (i===6||i===7 ? 0xe09050 : 0x594638));
     });
     if (LV.windPillars) LV.windPillars.forEach((mat, i) => {
       mat.color.set(state.lit[i] ? 0xffd98a : 0x39405c);
@@ -666,6 +668,12 @@
     $("compass").innerHTML = !target&&mobile?"✦":compass;
     const near = playing ? nearestInteractable() : null;
     $("btnAct").classList.toggle("ready",!!near);
+    if(mobile){
+      const labels=state.lang==="zh" ? {light:"点灯",read:"读信",deliver:"送信",branch:"探索",talk:"交谈"} :
+        {light:"Light",read:"Read",deliver:"Send",branch:"Visit",talk:"Talk"};
+      const action=near?labels[near.kind]:(state.lang==="zh"?"举灯":"Lift");
+      if($("btnAct").textContent!==action)$("btnAct").textContent=action;
+    }
     const prompt = $("prompt");
     if (near && !paused) {
       const t = T();
