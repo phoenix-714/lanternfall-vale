@@ -36,6 +36,9 @@ with sync_playwright() as w:
         dispatchEvent(new PointerEvent('pointermove',{clientX:dx}));
         dispatchEvent(new PointerEvent('pointerup'));
       };
+      key('KeyP');key('KeyP',false);
+      if(getComputedStyle(document.querySelector('#quest')).display!=='none')throw Error('photo');
+      key('KeyP');key('KeyP',false);
       key('KeyM');key('KeyM',false);
       if(document.querySelectorAll('#places button').length!==9)throw Error('map');
       document.querySelectorAll('#places button')[1].click();

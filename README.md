@@ -64,3 +64,4 @@ folder or changing browsers may give you a fresh save. New Journey requires
 a second click to replace the current save. Screenshot presets never save.
 Optional epilogue: after five lights and at least 12 stars, press E beneath the Great Tree to release the floating letters.
 M opens the map. Pick one of seven landmarks or Follow quest to clear a custom destination.
+P toggles the HUD. tests/live.py exercises normal animation and browser input. The playtest directory holds R12 captures, separate from the three original screenshots.

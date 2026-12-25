@@ -6,6 +6,7 @@
 <title>Lanternfall Vale</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #1a2340; font-family: Georgia, 'Times New Roman', serif; }
+  body.photo .hud { display:none !important }
   #scene { position: fixed; inset: 0; display: block; }
   .hud { position: fixed; color: #fff7e6; text-shadow: 0 1px 6px rgba(10,10,40,.85); pointer-events: none; z-index: 5; }
   #quest { top: 18px; left: 18px; background: rgba(24,20,52,.62); border: 1px solid rgba(255,196,110,.55);
@@ -109,6 +110,7 @@
   <div id="progress"></div>
   <button id="resume">Resume · Esc</button>
   <button id="home">Return to village</button>
+  <button id="photo">Hide HUD · P</button>
   <button id="quality">Graphics · Full</button>
 </div>
 <script src="./vendor/three.min.js"></script>

@@ -63,6 +63,10 @@
 
   const keys = {};
   addEventListener('keydown', e => {
+    if (started && !paused && e.code==='KeyP' && !e.repeat) {
+      document.body.classList.toggle('photo');
+      return;
+    }
     if (started && !e.repeat && (e.code==='KeyM' || e.code==='Escape') && !atlasMenu.hidden) {
       closeMap();
       return;
@@ -145,6 +149,7 @@
       ['#pause h2','Rest by the lantern','在灯火旁歇一歇'],
       ['#resume','Resume · Esc','继续旅程 · Esc'],
       ['#home','Return to village','返回村庄'],
+      ['#photo','Hide HUD · P','隐藏界面 · P'],
     ];
     for (const [sel,en,zh] of labels) document.querySelector(sel).textContent=tr(en,zh);
     document.querySelector('#hint').innerHTML=tr(
@@ -193,6 +198,7 @@
   }
   function setPaused(value) {
     paused=value;
+    if(value)document.body.classList.remove('photo');
     pauseMenu.hidden=!value;
     dragging=false;
     for (const k in keys) keys[k]=false;
@@ -226,6 +232,9 @@
     player.velY=0;player.grounded=true;player.heading=Math.PI;
     camYaw=.35;camPitch=.19;camDist=13.5;
     checkpoint();setPaused(false);drawMinimap();
+  };
+  document.querySelector('#photo').onclick=()=>{
+    setPaused(false);document.body.classList.add('photo');
   };
   quality.onclick=()=>{setQuality(!low);checkpoint();};
   addEventListener('pagehide',checkpoint);
@@ -443,7 +452,15 @@
   function applyShot(name) {
     started = true;
     titleEl.style.display = 'none';
-    if (name === 'village') {
+    if (name === 'brook') {
+      player.pos.set(Brook.bridge.x-2,0,20);
+      player.heading=Math.PI/2;
+      camYaw=-.44;camPitch=.33;camDist=12;
+    } else if (name === 'gate') {
+      player.pos.set(-6,0,96);
+      player.heading=-1.9;
+      camYaw=1.27;camPitch=.12;camDist=10;
+    } else if (name === 'village') {
       player.pos.set(2, 0, Vale.VILLAGE.z + 6);
       player.heading = Math.PI + 0.35;
       camYaw = 2.65; camPitch = 0.3; camDist = 15;
@@ -451,18 +468,21 @@
       const t = towers[0];
       t.lit = true; t.lampMat.color.set(0xffd98a); t.beam.visible = true; t.light.intensity = 2.2;
       litCount = 1; towerPips[0].classList.add('lit');
-      player.pos.set(t.spot.x + 7.5, 0, t.spot.z + 10.5);
-      player.heading = Math.PI + 0.7;
-      camYaw = 0.75; camPitch = 0.36; camDist = 17;
+      player.pos.set(t.spot.x + 8, 0, t.spot.z - 13.86);
+      player.heading = Math.PI + 2.62;
+      camYaw = 2.84; camPitch = .035; camDist = 20;
     } else if (name === 'vale') {
       // high overlook: courier on a shoulder above the village, towers beyond
       player.pos.set(9, 0, 10);
       player.heading = Math.PI - 0.25;
-      camYaw = 0.12; camPitch = 0.23; camDist = 20;
+      camYaw = 0.12; camPitch = .045; camDist = 20;
     }
-    player.pos.y = Vale.heightAt(player.pos.x, player.pos.z);
+    player.pos.y = floorAt(player.pos.x,player.pos.z);
   }
-  if (shot) applyShot(shot);
+  if (shot) {
+    applyShot(shot);
+    if(params.has('photo'))document.body.classList.add('photo');
+  }
   else loadCheckpoint();
   localize();
 
@@ -615,7 +635,7 @@
     fireflies.rotation.y = t * 0.004;
 
     // camera: orbit behind the courier, kept above the terrain
-    focus.copy(player.pos); focus.y += 2.65;
+    focus.copy(player.pos); focus.y += shot==='tower'||shot==='vale' ? 5.2 : 2.65;
     const bx = Math.sin(camYaw) * Math.cos(camPitch);
     const bz = Math.cos(camYaw) * Math.cos(camPitch);
     const by = Math.sin(camPitch);
