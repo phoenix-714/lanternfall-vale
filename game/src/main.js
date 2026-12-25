@@ -48,6 +48,7 @@
   Vale.buildVillage(scene);
   const tree = Vale.buildGreatTree(scene);
   const towers = Vale.TOWERS.map((spot, i) => Vale.buildLighthouse(scene, spot, i));
+  const beacons=dressBeacons(scene,towers);
   // Lanterns are far apart. Only the closest lit tower illuminates the foreground.
   const beaconLight=new THREE.PointLight(0xffc46e,0,70,1.5);
   scene.add(beaconLight);
@@ -880,6 +881,7 @@
       if (tw.beam.visible) tw.beam.material.opacity = 0.13 + Math.sin(t * 1.6 + i) * 0.035;
     });
 
+    beacons(t,player.pos,low);
     flight(finished && !delivered && starCount>=12,t,player.pos);
     dusk(player.pos,groundY,t,dt,starCount,litCount,delivered,wet,surface,pace,calm,low);
     if(overlook(player.pos,t,low)&&started&&!shot){
