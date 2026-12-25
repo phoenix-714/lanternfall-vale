@@ -78,13 +78,13 @@ folder or changing browsers may give you a fresh save. New Journey requires
 a second click to replace the current save. Screenshot presets never save.
 Optional epilogue: after five lights and at least 12 stars, press E beneath the Great Tree to release the floating letters.
 M opens the map. Pick one of seven landmarks or Follow quest to clear a custom destination.
-P toggles the HUD. tests/live.py exercises normal animation and browser input. The playtest directory holds development captures, separate from the three original screenshots.
+P toggles the HUD. tests/live.py exercises normal animation and browser input. The playtest directory holds development captures, separate from the four current showcase screenshots.
 
 
 ## Development checks
 
-The original screenshots stay in `screenshots/`; new captures live under
-`playtest/`. See `试玩说明.txt` for controls in Chinese. Press B to read letters,
+Four current showcase images live in `screenshots/`; their source captures live under
+`playtest/`. The original three screenshots remain in Git history. See `试玩说明.txt` for controls in Chinese. Press B to read letters,
 R to recenter, I/J/K/L for keyboard orbit and Esc to configure motion or
 export progress. Import a portable JSON save from the title screen.
 
