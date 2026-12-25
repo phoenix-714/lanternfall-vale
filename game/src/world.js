@@ -678,6 +678,30 @@ const Vale = (() => {
     };
   }
 
+  // Bake soft contact and dusk shadows once, without shadow-map passes.
+  function shadeLandmarks(scene){
+    const {position,color}=scene.getObjectByName('meadow').geometry.attributes;
+    for(const o of solids){
+      if(!o.w && o.radius<1.8)continue;
+      const r=o.w?Math.hypot(o.w,o.d):o.radius;
+      const span=o.top-heightAt(o.x,o.z);
+      const col=Math.round((o.x/SIZE+.5)*seg),row=Math.round((o.z/SIZE+.5)*seg);
+      const reach=Math.ceil((span*.7+2*r)*seg/SIZE);
+      for(let j=Math.max(0,row-reach);j<=Math.min(seg,row+reach);j++){
+        for(let i=Math.max(0,col-reach);i<=Math.min(seg,col+reach);i++){
+          const k=j*(seg+1)+i;
+          const x=position.getX(k)-o.x,z=position.getZ(k)-o.z;
+          const a=THREE.MathUtils.clamp((.81*x-.59*z)/(.7*span),0,1);
+          const side=Math.hypot(x-.567*span*a,z+.413*span*a);
+          const contact=1-THREE.MathUtils.smoothstep(Math.hypot(x,z),r*.65,r*1.8);
+          const shade=.36*contact+.35*(1-a*.78)*(1-THREE.MathUtils.smoothstep(side,r*.5,r*1.7));
+          color.setXYZ(k,color.getX(k)*(1-shade),color.getY(k)*(1-.82*shade),color.getZ(k)*(1-.48*shade));
+        }
+      }
+    }
+    color.needsUpdate=true;
+  }
+
   function buildStarfire(scene) {
     // 30 collectible motes scattered near the route and landmarks
     const pts = routePoints();
@@ -726,6 +750,6 @@ const Vale = (() => {
     solids, SIZE, WATER_Y, VILLAGE, TOWERS, GREAT_TREE, ROUTE_ORDER,
     heightAt, routePoints, snowAt,
     buildSky, buildTerrain, buildForest, buildVillage, buildGreatTree,
-    buildLighthouse, buildRoute, buildFlight, buildStarfire, buildFireflies,
+    buildLighthouse, buildRoute, buildFlight, shadeLandmarks, buildStarfire, buildFireflies,
   };
 })();

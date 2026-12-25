@@ -53,6 +53,7 @@
   scene.add(beaconLight);
   const routePts = Vale.buildRoute(scene);
   const flight = Vale.buildFlight(scene);
+  Vale.shadeLandmarks(scene);
   const motes = Vale.buildStarfire(scene);
   const fireflies = Vale.buildFireflies(scene);
 
