@@ -78,6 +78,12 @@ with sync_playwright() as w:
     tap('#use')
     assert '给那个' in p.locator('#letters h2').text_content()
     p.locator('#fold').tap()
+    tap('#menu')
+    p.locator('#photo').tap()
+    assert not p.locator('#stick').is_visible()
+    shoot('postcard')
+    p.touchscreen.tap(370,180)
+    assert p.locator('#stick').is_visible()
     assert not errors,errors
     print('Five beacons, thirty sparks and reply passed')
     b.close()

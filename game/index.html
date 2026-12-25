@@ -149,7 +149,7 @@
   #menu {right:8px}
   #chart {right:58px}
   .touch #quest {top:6px;left:6px;padding:5px 8px;max-width:calc(100vw - 208px)}
-  .touch #quest :is(h1,.sub,.task),.touch :is(#minimap-wrap,#hint,#compass,#star-label,#photo) {display:none}
+  .touch #quest :is(h1,.sub,.task),.touch :is(#minimap-wrap,#hint,#compass,#star-label) {display:none}
   .touch #stars {right:108px;top:8px;padding:6px;font-size:12px}
   .touch #target {font-size:12px;white-space:normal}
   .touch #toast,.touch #prompt {top:68px;bottom:auto;font:14px system-ui;max-width:80vw;width:max-content;white-space:normal;padding:6px 10px}
@@ -179,6 +179,7 @@
     .touch #title .keys {margin-top:10px;font-size:13px;background:transparent}
     .touch #title #save-info:empty {display:none}
   }
+  body:not(.touch) #center-view {display:none}
 </style>
 </head>
 <body class="intro">
@@ -236,6 +237,7 @@
   <button id="resume">Resume · Esc</button>
   <button id="read">Letters · B</button>
   <button id="home">Return to village</button>
+  <button id="center-view">Recenter</button>
   <button id="photo">Hide HUD · P</button>
   <button id="export">Export save</button>
   <button id="motion">Effects · Full</button>

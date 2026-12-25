@@ -101,7 +101,7 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();});
   function clearInput() {
     touch.reset();
-    dragging=null;
+    dragging=null;pinch=null;tapStart=null;
     jumpBuffer=0;
     for(const code in keys) keys[code]=false;
   }
@@ -146,28 +146,61 @@
       e.preventDefault();
       if(!e.repeat)jumpBuffer=.14;
     }
-    if(e.code==='KeyR' && !e.repeat) {
-      camYaw=player.heading-Math.PI;
-      camPitch=.19;camDist=13.5;
-    }
+    if(e.code==='KeyR' && !e.repeat) recenter();
     if (started && !e.repeat && e.code === 'KeyE') tryLightTower();
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
 
   let dragging = null, lastX = 0, lastY = 0;
   addEventListener('blur',clearInput);
-  function releaseLook(e){if(e.pointerId===dragging)dragging=null;}
+  function recenter(){
+    camYaw=player.heading-Math.PI;
+    camPitch=.19;camDist=13.5;
+  }
+  let pinch=null,tapStart=null;
+  function releaseLook(e){
+    if(pinch && e.pointerId===pinch.id){
+      pinch=null;
+    }else if(e.pointerId===dragging){
+      if(tapStart && e.type==='pointerup' && e.timeStamp-tapStart.time<450 &&
+        Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)<9){
+        document.body.classList.remove('photo');
+      }
+      tapStart=null;
+      // Hand off without interpreting the remaining finger's position as a drag.
+      dragging=pinch?pinch.id:null;
+      if(pinch){lastX=pinch.x;lastY=pinch.y;pinch=null;}
+    }
+  }
   addEventListener('pointercancel',releaseLook);
   addEventListener('pointerup',releaseLook);
   canvas.addEventListener('lostpointercapture',releaseLook);
   canvas.addEventListener('pointerdown', e => {
-    if(!started||paused||dragging!==null)return;
+    if(!started||paused)return;
+    if(e.pointerType==='touch')canvas.setPointerCapture(e.pointerId);
+    if(dragging!==null){
+      if(e.pointerType!=='touch'||pinch)return;
+      tapStart=null;
+      pinch={id:e.pointerId,x:e.clientX,y:e.clientY,zoom:camDist,
+        span:Math.max(24,Math.hypot(lastX-e.clientX,lastY-e.clientY))};
+      return;
+    }
     dragging=e.pointerId;
     lastX=e.clientX;lastY=e.clientY;
-    if(canvas.hasPointerCapture && e.pointerType==='touch')canvas.setPointerCapture(e.pointerId);
+    if(e.pointerType==='touch'&&document.body.classList.contains('photo'))
+      tapStart={x:lastX,y:lastY,time:e.timeStamp};
   });
   addEventListener('pointermove', e => {
+    if(pinch){
+      if(e.pointerId===pinch.id){pinch.x=e.clientX;pinch.y=e.clientY;}
+      else if(e.pointerId===dragging){lastX=e.clientX;lastY=e.clientY;}
+      else return;
+      const span=Math.max(24,Math.hypot(lastX-pinch.x,lastY-pinch.y));
+      camDist=THREE.MathUtils.clamp(pinch.zoom*pinch.span/span,6.5,30);
+      return;
+    }
     if (dragging===null||e.pointerId!==dragging) return;
+    if(tapStart&&Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)>9)tapStart=null;
     camYaw -= (e.clientX - lastX) * 0.0052;
     camPitch = Math.min(1.25, Math.max(-.92, camPitch + (e.clientY - lastY) * 0.0042));
     lastX = e.clientX; lastY = e.clientY;
@@ -269,8 +302,9 @@
       ['#resume','Resume · Esc','继续旅程 · Esc'],
       ['#read','Letters · B','山谷来信 · B'],
       ['#home','Return to village','返回村庄'],
-      ['#photo','Hide HUD · P','隐藏界面 · P'],
-      mobile?['#camera-keys','Use the lower right button to interact or read','右下角点灯、寄信或读信']:['#camera-keys','I J K L · Camera   /   R · Recenter   /   − + · Zoom','I J K L 旋转视角 · R 回正 · − + 缩放'],
+      ['#center-view','Recenter','回正视角'],
+      mobile?['#photo','Photo · tap to exit','取景 · 轻点退出']:['#photo','Hide HUD · P','隐藏界面 · P'],
+      mobile?['#camera-keys','Pinch to zoom · Lower right to interact','双指缩放 · 右下角点灯、寄信或读信']:['#camera-keys','I J K L · Camera   /   R · Recenter   /   − + · Zoom','I J K L 旋转视角 · R 回正 · − + 缩放'],
     ];
     for (const [sel,en,zh] of labels) document.querySelector(sel).textContent=tr(en,zh);
     document.querySelector('#hint').innerHTML=tr(
@@ -413,6 +447,7 @@
     camYaw=.94;camPitch=.19;camDist=13.5;
     checkpoint();setPaused(false);drawMinimap();
   };
+  document.querySelector('#center-view').onclick=()=>{recenter();setPaused(false);};
   document.querySelector('#photo').onclick=()=>{
     setPaused(false);document.body.classList.add('photo');
   };

@@ -10,6 +10,18 @@ the glowing route across the island — village, great tree, pine forests, a
 river, a snow-capped north — gather scattered starfire, and light all five
 lighthouses as dusk settles.
 
+## Touch controls
+
+Use a browser with WebGL and Pointer Events. To keep scripts together when
+opening from a phone file manager, run `python tests/standalone.py Vale.html`
+from the repository root and open the resulting self-contained page.
+
+Use the left stick to walk, push it farther to run, and drag the scenery to look
+around. Pinch to zoom. The lower right action changes between lighting a beacon,
+sending the letter and reading mail. Use pause to recenter or take a photo.
+Tap the scenery once to leave photo mode. Export progress before changing files
+because local browser storage can be scoped to a file path.
+
 ## Play
 
 Open `game/index.html` in desktop Chrome (or serve `game/` with any static
