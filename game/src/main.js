@@ -85,8 +85,18 @@
 
   const keys = {};
   let jumpBuffer=0;
+  const mobile=navigator.maxTouchPoints>0 || matchMedia('(pointer:coarse)').matches;
+  document.body.classList.toggle('touch',mobile);
+  const touch=valeTouch({
+    jump:()=>{if(started&&!paused)jumpBuffer=.14;},
+    use:()=>{if(started&&!paused)tryLightTower();},
+    menu:()=>setPaused(true),chart:()=>openMap()
+  });
+  addEventListener('orientationchange',clearInput);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();});
   function clearInput() {
-    dragging=false;
+    touch.reset();
+    dragging=null;
     jumpBuffer=0;
     for(const code in keys) keys[code]=false;
   }
@@ -139,13 +149,20 @@
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
 
-  let dragging = false, lastX = 0, lastY = 0;
+  let dragging = null, lastX = 0, lastY = 0;
   addEventListener('blur',clearInput);
-  addEventListener('pointercancel', () => { dragging = false; });
-  canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
-  addEventListener('pointerup', () => { dragging = false; });
+  function releaseLook(e){if(e.pointerId===dragging)dragging=null;}
+  addEventListener('pointercancel',releaseLook);
+  addEventListener('pointerup',releaseLook);
+  canvas.addEventListener('lostpointercapture',releaseLook);
+  canvas.addEventListener('pointerdown', e => {
+    if(!started||paused||dragging!==null)return;
+    dragging=e.pointerId;
+    lastX=e.clientX;lastY=e.clientY;
+    if(canvas.hasPointerCapture && e.pointerType==='touch')canvas.setPointerCapture(e.pointerId);
+  });
   addEventListener('pointermove', e => {
-    if (!dragging) return;
+    if (dragging===null||e.pointerId!==dragging) return;
     camYaw -= (e.clientX - lastX) * 0.0052;
     camPitch = Math.min(1.25, Math.max(-.92, camPitch + (e.clientY - lastY) * 0.0042));
     lastX = e.clientX; lastY = e.clientY;
@@ -224,6 +241,10 @@
     }
   }
   function localize() {
+    document.querySelector('#jump').textContent=tr('Jump','跳跃');
+    document.querySelector('#use').textContent=tr('E · Act','E 互动');
+    document.querySelector('#chart').textContent=tr('Map','地图');
+    document.querySelector('#menu').ariaLabel=tr('Pause','暂停');
     document.documentElement.lang=tr('en','zh-CN');
     const labels=[
       ['#language','简体中文','English'],
@@ -234,7 +255,7 @@
       ['#title .go',saved?'CONTINUE':'BEGIN JOURNEY',saved?'继续旅程':'踏上旅程'],
       ['#restart','NEW JOURNEY','重新出发'],
       ['#recover','Previous journey','上一段旅程'],
-      ['#title .keys','Esc pause · WASD walk · Shift sprint · Space jump · Drag to look · E interact','WASD 移动 · 拖动转向 · E 互动 · Esc 暂停'],
+      mobile?['#title .keys','Left stick · Drag to look · Push far to run','左侧摇杆移动 · 推到底奔跑 · 拖动画面转向']:['#title .keys','Esc pause · WASD walk · Shift sprint · Space jump · Drag to look · E interact','WASD 移动 · 拖动转向 · E 互动 · Esc 暂停'],
       ['#quest .sub','dusk settles over the valley of five towers','暮色降临，灯火待明'],
       ['#quest .task','Light five towers · Collect 12 sparks for the Tree','点亮五塔 · 带 12 颗星火到巨树送信'],
       ['#star-label','starfire','星火'],
@@ -244,7 +265,7 @@
       ['#read','Letters · B','山谷来信 · B'],
       ['#home','Return to village','返回村庄'],
       ['#photo','Hide HUD · P','隐藏界面 · P'],
-      ['#camera-keys','I J K L · Camera   /   R · Recenter   /   − + · Zoom','I J K L 旋转视角 · R 回正 · − + 缩放'],
+      mobile?['#camera-keys','E to interact · B for letters below','E 互动 · 下方 B 按钮读信']:['#camera-keys','I J K L · Camera   /   R · Recenter   /   − + · Zoom','I J K L 旋转视角 · R 回正 · − + 缩放'],
     ];
     for (const [sel,en,zh] of labels) document.querySelector(sel).textContent=tr(en,zh);
     document.querySelector('#hint').innerHTML=tr(
@@ -342,6 +363,7 @@
   }
   function setPaused(value) {
     paused=value;
+    document.body.classList.toggle('held',value);
     if(value)document.body.classList.remove('photo');
     pauseMenu.hidden=!value;
     clearInput();
@@ -375,7 +397,7 @@
     document.body.classList.remove('intro');
     checkpoint();
     if(!canSave)toast(tr('Session only · Export from Esc','本次无法保存 · 可按 Esc 导出'));
-    else if(!saved)toast(tr('W to walk · Drag to turn · Follow the gold stones','W 前进 · 拖动转向 · 跟随金色石径'));
+    else if(!saved)toast(mobile?tr('Follow the golden path','沿金色石径去海边'):tr('W to walk · Drag to turn · Follow the gold stones','W 前进 · 拖动转向 · 跟随金色石径'));
     drawMinimap();
   });
   document.getElementById('resume').onclick=()=>setPaused(false);
@@ -726,6 +748,7 @@
     if(params.has('photo'))document.body.classList.add('photo');
   }
   else loadCheckpoint();
+  if(mobile&&!shot)setQuality(true);
   localize();
 
   // --- main loop ---------------------------------------------------------------
@@ -799,7 +822,7 @@
     }
 
     // movement, camera-relative
-    let mx = 0, mz = 0;
+    let mx = touch.axis.x, mz = touch.axis.z;
     if (started) {
       if (keys.KeyW || keys.ArrowUp) mz -= 1;
       if (keys.KeyS || keys.ArrowDown) mz += 1;
@@ -807,7 +830,7 @@
       if (keys.KeyD || keys.ArrowRight) mx += 1;
     }
     const moving = mx !== 0 || mz !== 0;
-    const sprint = keys.ShiftLeft || keys.ShiftRight;
+    const sprint = touch.axis.run || keys.ShiftLeft || keys.ShiftRight;
     const afloat=player.grounded && Vale.heightAt(player.pos.x,player.pos.z)<Vale.WATER_Y-.65;
     const speed = afloat ? (sprint?7.8:5.2) : sprint ? 13.5 : 7.2;
     const beforeX=player.pos.x,beforeZ=player.pos.z;

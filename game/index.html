@@ -135,6 +135,26 @@
   #towers span {font-size:0;display:block;width:15px;height:18px;background:currentColor;
     clip-path:polygon(50% 0,100% 24%,80% 24%,80% 44%,93% 44%,93% 52%,75% 52%,85% 100%,15% 100%,25% 52%,7% 52%,7% 44%,20% 44%,20% 24%,0 24%,50% 0,50% 24%,37% 24%,37% 44%,63% 44%,63% 24%,50% 24%)}
   #towers span.lit {background:linear-gradient(#ffef94,#ffb259)}
+
+  #pad {display:none}
+  .touch:not(.intro):not(.held):not(.photo) #pad {display:block}
+  #pad, #scene {touch-action:none;user-select:none;-webkit-user-select:none}
+  #pad button,#stick {position:absolute;border:1px solid #ffdda691;background:#241e40ad;color:#ffebc9;border-radius:50%;width:52px;height:52px;padding:0;font:600 14px system-ui;touch-action:none}
+  #pad button:active {background:#905937}
+  #stick {left:6vw;bottom:7vh;width:clamp(96px,29vmin,132px);height:auto;aspect-ratio:1;display:grid;place-items:center;background:#241e4066}
+  #stick i {width:39%;height:39%;border-radius:50%;background:#ffe1acd9;pointer-events:none}
+  #use {right:5vw;bottom:8vh}
+  #jump {right:calc(5vw + 58px);bottom:calc(8vh + 30px)}
+  #pad #menu,#pad #chart {top:8px;width:44px;height:44px}
+  #menu {right:8px}
+  #chart {right:58px}
+  .touch #quest {top:6px;left:6px;padding:5px 8px;max-width:calc(100vw - 208px)}
+  .touch #quest :is(h1,.sub,.task),.touch :is(#minimap-wrap,#hint,#compass,#star-label,#photo) {display:none}
+  .touch #stars {right:108px;top:8px;padding:6px;font-size:12px}
+  .touch #target {font-size:12px;white-space:normal}
+  .touch #toast,.touch #prompt {top:68px;bottom:auto;font:14px system-ui;max-width:80vw;width:max-content;white-space:normal;padding:6px 10px}
+  .touch #prompt {top:111px}
+  .touch #pause {overflow:auto;max-height:90dvh;box-sizing:border-box}
 </style>
 </head>
 <body class="intro">
@@ -159,6 +179,11 @@
 <div class="hud" id="prompt">Press <b>E</b> to light the lighthouse</div>
 <div class="hud" id="toast" role="status"></div>
 
+<div id="pad">
+  <div id="stick"><i></i></div>
+  <button id="jump">Jump</button><button id="use">E</button>
+  <button id="chart">Map</button><button id="menu">Ⅱ</button>
+</div>
 <div id="title">
   <input type="file" id="save-file" accept=".json,application/json" hidden>
   <button id="import">Import save</button>
@@ -237,6 +262,7 @@
 <script src="./src/posthouse.js"></script>
 <script src="./src/letters.js"></script>
 <script src="./src/atlas.js"></script>
+<script src="./src/touch.js"></script>
 <script src="./src/main.js"></script>
 </body>
 </html>
