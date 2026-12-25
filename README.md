@@ -10,6 +10,8 @@ the glowing route across the island — village, great tree, pine forests, a
 river, a snow-capped north — gather scattered starfire, and light all five
 lighthouses as dusk settles.
 
+For the full R0–R50 development overview in Chinese, see [开发说明](DEVELOPMENT_SUMMARY_CN.md). The individual round notes are in [CHANGELOG.md](CHANGELOG.md).
+
 ## Touch controls
 
 Use a browser with WebGL and Pointer Events. To keep scripts together when
