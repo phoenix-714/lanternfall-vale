@@ -39,6 +39,16 @@ with sync_playwright() as w:
         dispatchEvent(new PointerEvent('pointermove',{clientX:dx}));
         dispatchEvent(new PointerEvent('pointerup'));
       };
+      // Equal elapsed time at 10, 30, 60 and 120 fps should cover equal distance.
+      for(const fps of [10,30,60,120]){
+        THREE.Clock.prototype.getDelta=()=>1/fps;
+        const start=cat.position.clone();
+        key('KeyW');framesN(fps/2);key('KeyW',false);
+        if(Math.abs(cat.position.distanceTo(start)-3.6)>.01)throw Error('speed '+fps);
+        key('KeyS');framesN(fps/2);key('KeyS',false);
+        if(cat.position.distanceTo(start)>.01)throw Error('return '+fps);
+      }
+      THREE.Clock.prototype.getDelta=()=>.05;
       const y0=cat.position.y;
       key('Space');key('Space',false);framesN(5);
       if(cat.position.y<y0+1)throw Error('short press');
@@ -50,8 +60,10 @@ with sync_playwright() as w:
       if(cam.position.y<Vale.heightAt(cam.position.x,cam.position.z)+.25)throw Error('camera underground');
       key('KeyJ');framesN(5);key('KeyJ',false);
       key('KeyR');key('KeyR',false);tick();
-      if(Math.abs(cam.position.x-cat.position.x)>.01)throw Error('recenter');
-      orbit(-.35/.0052);tick();
+      const ahead=new THREE.Vector3(0,0,1).applyQuaternion(cat.quaternion);
+      const view=cam.getWorldDirection(new THREE.Vector3());view.y=0;
+      if(view.normalize().dot(ahead)<.999)throw Error('recenter');
+      orbit((Math.atan2(cam.position.x-cat.position.x,cam.position.z-cat.position.z)-.35)/.0052);tick();
       key('KeyP');key('KeyP',false);
       if(getComputedStyle(document.querySelector('#quest')).display!=='none')throw Error('photo');
       key('KeyP');key('KeyP',false);

@@ -625,7 +625,7 @@
         if(items) nearby.push(...items);
       }
   }
-  let titlePainted=false;
+  let titlePainted=false, simulationTime=0;
   canvas.addEventListener('webglcontextlost',()=>{
     if(started && !paused && !shot)setPaused(true);
   });
@@ -633,8 +633,15 @@
   function step() {
     requestAnimationFrame(step);
     if(paused || (!started && titlePainted)) return;
-    const dt = Math.min(clock.getDelta(), 0.05);
-    const t = clock.elapsedTime;
+    // Cap recovery after stalls, but keep movement consistent down to 8 fps.
+    // Split slow frames into collision-safe steps and draw the last state once.
+    const duration=Math.min(.125,clock.getDelta());
+    const count=Math.max(1,Math.ceil(duration/.05));
+    for(let i=0;i<count;i++)simulate(duration/count,i===count-1);
+  }
+  function simulate(dt,draw) {
+    simulationTime+=dt;
+    const t=simulationTime;
     if (started && !finished) elapsed += dt;
     if (started) {
       camYaw+=((keys.KeyJ?1:0)-(keys.KeyL?1:0))*dt*2.1;
@@ -797,7 +804,7 @@
     sun.intensity=1.7-.76*night;
     fill.intensity=.5+.29*night;
     scene.fog.color.copy(peachFog).lerp(violetFog,night);
-    renderer.render(scene, camera);
+    if(draw) renderer.render(scene, camera);
     titlePainted=true;
   }
   drawMinimap();
