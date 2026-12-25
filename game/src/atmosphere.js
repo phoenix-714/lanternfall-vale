@@ -55,6 +55,13 @@ const Dusk = (() => {
 
   function build(scene, courier, towers, motes, tree) {
     horizon(scene);
+    const cottages=scene.children.filter(o=>o.name==='cottage');
+    const dark=new THREE.Color(0x61597b), warm=new THREE.Color(0xffc060);
+    const hearths=cottages.map((house,i)=>{
+      const glow=halo(house,6,0xffad4a,2);
+      glow.position.set(0,2,2.75);
+      return {glass:house.userData.glass,glow,stage:i%5,amount:0};
+    });
     const shadow=new THREE.Mesh(new THREE.PlaneGeometry(3.1,2.5),
       new THREE.MeshBasicMaterial({map:soft,transparent:true,color:0x271b42,opacity:.66,depthWrite:false}));
     shadow.rotation.x=-Math.PI/2;
@@ -118,6 +125,12 @@ const Dusk = (() => {
         ring.position.set(pos.x,surface+.055,pos.z);
         wakeClock=pace>.05?.21:.8;
         nextRipple=(nextRipple+1)%4;
+      }
+      for(const home of hearths){
+        const goal=lit>home.stage?1:.06;
+        home.amount+=(goal-home.amount)*(calm?1:1-Math.exp(-dt*2));
+        home.glass.color.copy(dark).lerp(warm,home.amount);
+        home.glow.material.opacity=.43*home.amount;
       }
       shadow.visible=!wet;
       for(const ring of wake.children){

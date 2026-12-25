@@ -106,5 +106,11 @@ with sync_playwright() as w:
       if(world.getObjectByName('sky').material.uniforms.aurora.value<.97)throw Error('finale');
     }""")
     shot('last')
+    p.evaluate('''()=>{
+      key('Escape');key('Escape',false);document.querySelector('#home').click();framesN(90);
+      const houses=world.children.filter(o=>o.name==='cottage');
+      if(!houses.length||houses.some(o=>o.userData.glass.color.r<.9))throw Error('dark window');
+    }''')
+    shot('home')
     assert not errors,errors
     b.close()

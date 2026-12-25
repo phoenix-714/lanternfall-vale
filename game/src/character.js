@@ -28,6 +28,7 @@ function buildCourier() {
   const head = new THREE.Group();
   head.position.y = 1.86;
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.46, 18, 16), fur);
+  skull.scale.set(1.09,1,1);
   head.add(skull);
   const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), cream);
   muzzle.scale.set(1.05, 0.72, 0.85);
@@ -48,15 +49,20 @@ function buildCourier() {
     head.add(glint);
   });
   [-1, 1].forEach(side => {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.4, 8), fur);
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.43, 6), fur);
     ear.position.set(side * 0.29, 0.44, 0);
     ear.rotation.z = -side * 0.22;
     head.add(ear);
-    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 8),
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.27, 6),
       new THREE.MeshLambertMaterial({ color: 0xf2a7a0 }));
     inner.position.set(side * 0.29, 0.42, 0.07);
     inner.rotation.z = -side * 0.22;
     head.add(inner);
+    // A little fan of whiskers on either cheek.
+    const whiskers=new THREE.BufferGeometry().setFromPoints([-.09,.02].flatMap((rise,j)=>[
+      new THREE.Vector3(side*.19,-.12+j*.055,.51),new THREE.Vector3(side*.69,rise-.08,.44)
+    ]));
+    head.add(new THREE.LineSegments(whiskers,new THREE.LineBasicMaterial({color:0xffedc6})));
     // cheek stripes
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.02),
       new THREE.MeshLambertMaterial({ color: 0xc26a1e }));

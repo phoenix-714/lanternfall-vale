@@ -286,6 +286,18 @@ const Vale = (() => {
     });
     scene.add(trunks, crowns);
     const lightCrown=new THREE.LatheGeometry(crownG.parameters.points,4);
+    for(const geo of [crownG,lightCrown]){
+      const p=geo.attributes.position, tint=[];
+      for(let i=0;i<p.count;i++){
+        const y=p.getY(i), a=Math.atan2(p.getZ(i),p.getX(i));
+        const edge=Math.sin(3*a+y)*.085;
+        p.setXYZ(i,p.getX(i)*(1+edge)+.22*(y/7.6)**2,y+edge,p.getZ(i)*(1+edge));
+        const sun=.73+.42*y/7.6;
+        tint.push(sun,sun,sun+.07);
+      }
+      geo.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));
+    }
+    crowns.material.vertexColors=true;
     crowns.name='pine-crowns';
     crowns.setDetail=low=>{crowns.geometry=low?lightCrown:crownG;};
     // Bake broad shade into the existing terrain vertices instead of shadow maps.
@@ -331,6 +343,15 @@ const Vale = (() => {
       new THREE.MeshLambertMaterial({ color: 0x985347 }),
     );
     roof.position.y = 4.9; roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 0.86);
+    // A steep folded roof with a contrasting ridge on alternate cottages.
+    if(x<0 || z<84){
+      const profile=new THREE.Shape();
+      profile.moveTo(-3.54,0);profile.lineTo(0,2.78);profile.lineTo(3.54,0);
+      profile.closePath();
+      roof.geometry=new THREE.ExtrudeGeometry(profile,{depth:5.95,bevelEnabled:false});
+      roof.rotation.y=0;roof.scale.set(1,1,1);roof.position.set(0,3.58,-2.975);
+      roof.material.color.set(x<0?0x8b4859:0x44526b);
+    }
     g.add(walls, roof);
     const trim = new THREE.MeshLambertMaterial({color:0x754637});
     const parts = [];
@@ -349,11 +370,26 @@ const Vale = (() => {
       timber(sign*1.7,1.34,2.56,1.12,.13,.35);
       timber(sign*1.7,2.48,2.56,1.12,.13,.28);
     }
+    for(const side of [-1,1]){
+      timber(side*2.99,1.85,-2.47,.2,3.58,.17);
+      timber(side*3.05,1.98,0,.13,1.56,.09);
+      timber(side*3.05,1.98,0,.13,.09,1.56);
+      timber(side*3.05,1.2,0,.42,.14,1.76);
+      timber(side*3.05,2.76,0,.38,.14,1.76);
+      for(const z of [-.76,.76])timber(side*3.05,1.98,z,.16,1.56,.12);
+    }
     timber(0,2.16,2.56,1.53,.14,.42);
     const beams=new THREE.InstancedMesh(new THREE.BoxGeometry(),trim,parts.length);
     parts.forEach((m,i)=>beams.setMatrixAt(i,m));
     g.add(beams);
-    const winMat = new THREE.MeshBasicMaterial({ color: 0xffc46e });
+    const winMat = new THREE.MeshBasicMaterial({color:0x655674});
+    g.name='cottage';
+    g.userData.glass=winMat;
+    for(const sign of [-1,1]){
+      const sideWindow=new THREE.Mesh(new THREE.PlaneGeometry(1.51,1.5),winMat);
+      sideWindow.rotation.y=sign*Math.PI/2;sideWindow.position.set(sign*3.02,1.98,0);
+      g.add(sideWindow);
+    }
     [[-1.7, 1.9, 2.53], [1.7, 1.9, 2.53], [0, 2.86, 2.53]].forEach(([wx, wy, wz]) => {
       const win = new THREE.Mesh(new THREE.PlaneGeometry(.85, wx ? 1.05 : .56), winMat);
       win.position.set(wx, wy, wz);
