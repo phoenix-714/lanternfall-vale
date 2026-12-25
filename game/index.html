@@ -43,7 +43,7 @@
                padding: 11px 30px 11px 34px; background: rgba(24,20,52,.55); }
   #title .keys { margin-top: 22px; font-size: 13.5px; opacity: .9; text-shadow: 0 1px 6px #000; }
   #save-info {margin-top:10px;font-size:14px}
-  #pause {position:fixed;inset:0;background:#141531bf;color:#fff4dc;z-index:10;text-align:center;display:grid;place-content:center;gap:14px}
+  #pause {position:fixed;inset:0;background:#141531bf;color:#fff4dc;z-index:10;text-align:center;display:grid;place-content:center;gap:clamp(5px,2vh,14px);overflow:auto}
   #pause[hidden], #restart[hidden] {display:none}
   #restart {margin-top:12px;font-size:12px;letter-spacing:.12em}
   #pause button {font-size:14px;letter-spacing:.1em}
@@ -108,6 +108,7 @@
 <div id="pause" role="dialog" aria-modal="true" aria-label="Paused" hidden>
   <h2>Rest by the lantern</h2>
   <div id="progress"></div>
+  <small id="camera-keys"></small>
   <button id="resume">Resume · Esc</button>
   <button id="home">Return to village</button>
   <button id="photo">Hide HUD · P</button>

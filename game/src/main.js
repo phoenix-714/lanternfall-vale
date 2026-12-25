@@ -66,6 +66,12 @@
   let elapsed = 0, delivered = false;
 
   const keys = {};
+  let jumpBuffer=0;
+  function clearInput() {
+    dragging=false;
+    jumpBuffer=0;
+    for(const code in keys) keys[code]=false;
+  }
   addEventListener('keydown', e => {
     if (started && !paused && e.code==='KeyP' && !e.repeat) {
       document.body.classList.toggle('photo');
@@ -85,16 +91,20 @@
     }
     if (!started || paused) return;
     keys[e.code] = true;
-    if (e.code === 'Space') e.preventDefault();
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if(!e.repeat)jumpBuffer=.14;
+    }
+    if(e.code==='KeyR' && !e.repeat) {
+      camYaw=player.heading-Math.PI;
+      camPitch=.19;camDist=13.5;
+    }
     if (started && !e.repeat && e.code === 'KeyE') tryLightTower();
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
 
   let dragging = false, lastX = 0, lastY = 0;
-  addEventListener('blur', () => {
-    dragging = false;
-    for (const key in keys) keys[key] = false;
-  });
+  addEventListener('blur',clearInput);
   addEventListener('pointercancel', () => { dragging = false; });
   canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
   addEventListener('pointerup', () => { dragging = false; });
@@ -155,6 +165,7 @@
       ['#resume','Resume · Esc','继续旅程 · Esc'],
       ['#home','Return to village','返回村庄'],
       ['#photo','Hide HUD · P','隐藏界面 · P'],
+      ['#camera-keys','I J K L · Camera   /   R · Recenter   /   − + · Zoom','I J K L 旋转视角 · R 回正 · − + 缩放'],
     ];
     for (const [sel,en,zh] of labels) document.querySelector(sel).textContent=tr(en,zh);
     document.querySelector('#hint').innerHTML=tr(
@@ -205,8 +216,7 @@
     paused=value;
     if(value)document.body.classList.remove('photo');
     pauseMenu.hidden=!value;
-    dragging=false;
-    for (const k in keys) keys[k]=false;
+    clearInput();
     if(value) {
       checkpoint();
       document.getElementById('progress').textContent=litCount+tr(' / 5 lights · ',' / 5 灯塔 · ')+starCount+
@@ -544,6 +554,11 @@
     const dt = Math.min(clock.getDelta(), 0.05);
     const t = clock.elapsedTime;
     if (started && !finished) elapsed += dt;
+    if (started) {
+      camYaw+=((keys.KeyJ?1:0)-(keys.KeyL?1:0))*dt*2.1;
+      camPitch=THREE.MathUtils.clamp(camPitch+((keys.KeyK?1:0)-(keys.KeyI?1:0))*dt,.05,1.25);
+      camDist=THREE.MathUtils.clamp(camDist+((keys.Minus?1:0)-(keys.Equal?1:0))*dt*11,6.5,30);
+    }
 
     // movement, camera-relative
     let mx = 0, mz = 0;
@@ -556,6 +571,7 @@
     const moving = mx !== 0 || mz !== 0;
     const sprint = keys.ShiftLeft || keys.ShiftRight;
     const speed = sprint ? 13.5 : 7.2;
+    const beforeX=player.pos.x,beforeZ=player.pos.z;
     if (moving) {
       const len = Math.hypot(mx, mz);
       const sin = Math.sin(camYaw), cos = Math.cos(camYaw);
@@ -577,14 +593,19 @@
       player.pos.x = Math.max(-bound, Math.min(bound, player.pos.x));
       player.pos.z = Math.max(-bound, Math.min(bound, player.pos.z));
     }
-    player.speedNorm += ((moving ? (sprint ? 1 : 0.55) : 0) - player.speedNorm) * Math.min(1, dt * 7);
+    // Use actual displacement so the courier stops running against a wall.
+    const travel=Math.hypot(player.pos.x-beforeX,player.pos.z-beforeZ);
+    const pace=Math.min(1,travel/(13.5*Math.max(dt,.0001)));
+    player.speedNorm+=(pace-player.speedNorm)*(1-Math.exp(-dt*10));
 
     // gravity + terrain following
     const groundY = floorAt(player.pos.x,player.pos.z);
-    if (started && keys.Space && player.grounded) {
+    if (started && jumpBuffer>0 && player.grounded) {
+      jumpBuffer=0;
       player.velY = 8.6;
       player.grounded = false;
     }
+    jumpBuffer=Math.max(0,jumpBuffer-dt);
     if (!player.grounded) {
       player.velY -= 24 * dt;
       player.pos.y += player.velY * dt;
@@ -594,7 +615,8 @@
         player.grounded = true;
       }
     } else {
-      player.pos.y += (groundY - player.pos.y) * Math.min(1, dt * 14);
+      // Never sink into uphill slopes. Ease only the downward step.
+      player.pos.y=Math.max(groundY,groundY+(player.pos.y-groundY)*Math.exp(-dt*19));
     }
 
     courier.root.position.copy(player.pos);

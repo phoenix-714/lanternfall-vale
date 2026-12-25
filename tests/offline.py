@@ -39,6 +39,16 @@ with sync_playwright() as w:
         dispatchEvent(new PointerEvent('pointermove',{clientX:dx}));
         dispatchEvent(new PointerEvent('pointerup'));
       };
+      const y0=cat.position.y;
+      key('Space');key('Space',false);framesN(5);
+      if(cat.position.y<y0+1)throw Error('short press');
+      framesN(14);key('Space');framesN(25);
+      if(Math.abs(cat.position.y-y0)>.01)throw Error('auto jump');
+      key('Space',false);
+      key('KeyJ');framesN(5);key('KeyJ',false);
+      key('KeyR');key('KeyR',false);tick();
+      if(Math.abs(cam.position.x-cat.position.x)>.01)throw Error('recenter');
+      orbit(-.35/.0052);tick();
       key('KeyP');key('KeyP',false);
       if(getComputedStyle(document.querySelector('#quest')).display!=='none')throw Error('photo');
       key('KeyP');key('KeyP',false);
