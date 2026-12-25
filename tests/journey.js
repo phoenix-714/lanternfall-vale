@@ -38,6 +38,10 @@
     }
     key('ShiftLeft',false);key('KeyW',false);framesN(5);
   }
+  walk(Brook.bridge.x,20,.8);
+  if(Math.abs(pos.y-Brook.deck(pos.x))>.05)throw Error('bridge height');
+  walk(Brook.center(39),39,.85);
+  if(Math.abs(pos.y-Brook.level(pos.z)+.24)>.06)throw Error('wading');
   const stars=world.children.filter(o=>o.geometry?.type==='OctahedronGeometry' && o.geometry.parameters.radius===.42);
   if(stars.length!==30) throw Error('star count '+stars.length);
   for(const i of Vale.ROUTE_ORDER.slice(1)){

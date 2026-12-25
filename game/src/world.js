@@ -78,7 +78,7 @@ const Vale = (() => {
     }
     let h = rawHeight(x, z);
     for (const s of flatSpots) h = flatten(h, x, z, s, s.h);
-    return h;
+    return Brook.carve(x,z,h);
   }
 
   // The starfire route: village -> west -> pinefall -> northstar -> snowcap -> emberpoint.
@@ -190,7 +190,7 @@ const Vale = (() => {
       const x = (hash2(i, 11) - 0.5) * SIZE * 0.94;
       const z = (hash2(i, 12) - 0.5) * SIZE * 0.94;
       const h = heightAt(x, z);
-      if (h < 2.6 || h > 24) continue;
+      if (h < 2.6 || h > 24 || Brook.distance(x,z)<5) continue;
       if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < 30) continue;
       if (TOWERS.some(t => Math.hypot(x - t.x, z - t.z) < 13)) continue;
       if (Math.hypot(x - GREAT_TREE.x, z - GREAT_TREE.z) < 15) continue;

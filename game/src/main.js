@@ -36,6 +36,7 @@
 
   Vale.buildSky(scene);
   const water = Vale.buildTerrain(scene);
+  const flow=Brook.build(scene);
   Vale.buildForest(scene);
   Vale.buildVillage(scene);
   const tree = Vale.buildGreatTree(scene);
@@ -47,6 +48,8 @@
   const courier = buildCourier();
   scene.add(courier.root);
   const dusk = Dusk.build(scene,courier,towers,motes,tree);
+
+  const floorAt=(x,z)=>Brook.surface(x,z,Math.max(Vale.heightAt(x,z), Vale.WATER_Y-.35));
 
   // --- player state ---------------------------------------------------------
   const player = {
@@ -176,7 +179,7 @@
     camYaw=data.yaw;
     elapsed=data.elapsed;
     setQuality(data.low===true);
-    player.pos.set(data.x,Math.max(Vale.heightAt(data.x,data.z),Vale.WATER_Y-.35),data.z);
+    player.pos.set(data.x,floorAt(data.x,data.z),data.z);
     player.heading=camYaw+Math.PI;
     towers.forEach((o,i)=>{ if(data.lights[i]) ignite(o); });
     finished=litCount===towers.length;
@@ -384,7 +387,7 @@
           const z = (gy * cell / S - 0.5) * Vale.SIZE;
           const h = Vale.heightAt(x, z);
           if (h <= Vale.WATER_Y) continue;
-          mapCtx.fillStyle = h > 31 ? '#cfd6ea' : h > 15 ? '#6d8a62' : '#4d7a4a';
+          mapCtx.fillStyle = Brook.distance(x,z)<0 ? '#58b6cc' : h > 31 ? '#cfd6ea' : h > 15 ? '#6d8a62' : '#4d7a4a';
           mapCtx.fillRect(gx * cell, gy * cell, cell, cell);
         }
       }
@@ -551,7 +554,7 @@
     player.speedNorm += ((moving ? (sprint ? 1 : 0.55) : 0) - player.speedNorm) * Math.min(1, dt * 7);
 
     // gravity + terrain following
-    const groundY = Math.max(Vale.heightAt(player.pos.x, player.pos.z), Vale.WATER_Y - 0.35);
+    const groundY = floorAt(player.pos.x,player.pos.z);
     if (started && keys.Space && player.grounded) {
       player.velY = 8.6;
       player.grounded = false;
@@ -605,6 +608,7 @@
     });
 
     dusk(player.pos,groundY,t,dt,starCount,litCount,delivered);
+    flow(t);
     // ambient life
     water.position.y = Vale.WATER_Y + Math.sin(t * 0.7) * 0.045;
     fireflies.material.opacity = 0.6 + Math.sin(t * 1.9) * 0.28;

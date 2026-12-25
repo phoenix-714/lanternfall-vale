@@ -1,6 +1,6 @@
 // Use the same procedural geometry as the offline page.
 const THREE = require('../game/vendor/three.min.js');
-const source = require('fs').readFileSync('game/src/world.js','utf8');
+const source = ['brook','world'].map(f=>require('fs').readFileSync('game/src/'+f+'.js','utf8')).join('\n');
 const V = require('vm').runInNewContext(source+'; Vale',{THREE});
 const scene = new THREE.Scene();
 const water=V.buildTerrain(scene);
