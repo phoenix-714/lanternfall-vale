@@ -125,7 +125,7 @@
   addEventListener('pointermove', e => {
     if (!dragging) return;
     camYaw -= (e.clientX - lastX) * 0.0052;
-    camPitch = Math.min(1.25, Math.max(0.05, camPitch + (e.clientY - lastY) * 0.0042));
+    camPitch = Math.min(1.25, Math.max(-.92, camPitch + (e.clientY - lastY) * 0.0042));
     lastX = e.clientX; lastY = e.clientY;
   });
   addEventListener('wheel', e => {
@@ -638,7 +638,7 @@
     if (started && !finished) elapsed += dt;
     if (started) {
       camYaw+=((keys.KeyJ?1:0)-(keys.KeyL?1:0))*dt*2.1;
-      camPitch=THREE.MathUtils.clamp(camPitch+((keys.KeyK?1:0)-(keys.KeyI?1:0))*dt,.05,1.25);
+      camPitch=THREE.MathUtils.clamp(camPitch+((keys.KeyK?1:0)-(keys.KeyI?1:0))*dt,-.92,1.25);
       camDist=THREE.MathUtils.clamp(camDist+((keys.Minus?1:0)-(keys.Equal?1:0))*dt*11,6.5,30);
     }
 
@@ -754,9 +754,12 @@
 
     // camera: orbit behind the courier, kept above the terrain
     focus.copy(player.pos); focus.y += shot==='tower'||shot==='vale'||shot==='snow' ? 5.2 : 2.65;
-    const bx = Math.sin(camYaw) * Math.cos(camPitch);
-    const bz = Math.cos(camYaw) * Math.cos(camPitch);
-    const by = Math.sin(camPitch);
+    // At the horizon, switch from orbiting down to tilting our gaze up.
+    // The obstruction probe still follows the physical camera, above the ground.
+    const orbitPitch=Math.max(-.075,camPitch);
+    const bx = Math.sin(camYaw) * Math.cos(orbitPitch);
+    const bz = Math.cos(camYaw) * Math.cos(orbitPitch);
+    const by = Math.sin(orbitPitch);
     let limit = camDist;
     if (!shot) {
       gather(focus,camDist+7);
@@ -776,6 +779,11 @@
     camera.position.set(focus.x + bx*boom, focus.y + by*boom+lift*5, focus.z + bz*boom);
     focus.y-=lift*1.35;
     courier.root.visible = true;
+    if(camPitch<orbitPitch) {
+      const freeAim=Math.max(0,Math.min(1,(boom-1)/3));
+      const horizon=camera.position.y-boom*Math.cos(orbitPitch)*Math.tan(camPitch);
+      focus.y+=(horizon-focus.y)*freeAim;
+    }
     camera.lookAt(focus);
 
     mapTick += dt;

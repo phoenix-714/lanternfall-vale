@@ -45,6 +45,9 @@ with sync_playwright() as w:
       framesN(14);key('Space');framesN(25);
       if(Math.abs(cat.position.y-y0)>.01)throw Error('auto jump');
       key('Space',false);
+      key('KeyI');framesN(30);key('KeyI',false);
+      if(cam.getWorldDirection(new THREE.Vector3()).y<.5)throw Error('sky view');
+      if(cam.position.y<Vale.heightAt(cam.position.x,cam.position.z)+.25)throw Error('camera underground');
       key('KeyJ');framesN(5);key('KeyJ',false);
       key('KeyR');key('KeyR',false);tick();
       if(Math.abs(cam.position.x-cat.position.x)>.01)throw Error('recenter');
