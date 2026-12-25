@@ -21,7 +21,8 @@
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
 
-  const saved = LV.loadGame();
+  const preview = new URLSearchParams(location.search).has("shot");
+  const saved = preview ? null : LV.loadGame();
   const state = saved || LV.freshState();
   if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
       && !saved) state.reducedMotion = true;
@@ -84,6 +85,7 @@
   };
   player.pos.y = LV.heightAt(player.pos.x, player.pos.z);
   const cam = { yaw: player.heading + Math.PI, pitch: 0.34, dist: 15 };
+  let snapView=false;
   let playing = false, paused = false, photo = false;
   let destination = null, toastTimer = 0, saveTimer = 0;
   let endingTime = state.delivered ? 30 : -1;
@@ -233,7 +235,7 @@
   function persist() {
     state.pos = { x: player.pos.x, z: player.pos.z };
     state.heading = player.heading;
-    LV.saveGame(state);
+    if(!preview) LV.saveGame(state);
   }
 
   // Apply lit state to beacon views, windows, meadows, pillars.
@@ -424,6 +426,7 @@
   });
 
   function begin(continueJourney) {
+    snapView=true;
     if (!continueJourney && !state.started) {
       player.pos.set(LV.SPAWN.x, LV.heightAt(LV.SPAWN.x, LV.SPAWN.z), LV.SPAWN.z);
     }
@@ -433,6 +436,22 @@
     LV.Audio.ensure();
     applyProgress();
     persist();
+  }
+
+  // Fade-free cutaway on the occupied sightline only. Keep all routes walkable.
+  const village=scene.getObjectByName("village");
+  const homes=village.children.filter(g=>g.userData.cottage);
+  const sight=new THREE.Ray(), hit=new THREE.Vector3();
+  function frameVillage(target){
+    sight.origin.copy(target);
+    sight.direction.subVectors(camera.position,target);
+    const limit=sight.direction.length();
+    sight.direction.normalize();
+    for(const home of homes){
+      const bounds=home.userData.cottage;
+      home.visible=!(bounds.containsPoint(target) ||
+        (sight.intersectBox(bounds,hit)&&hit.distanceTo(target)<limit));
+    }
   }
 
   // ---------- Movement and physics ----------
@@ -537,8 +556,10 @@
     const cz = target.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist;
     let cy = target.y + Math.sin(cam.pitch) * cam.dist;
     cy = Math.max(cy, LV.heightAt(cx, cz) + 1.6);   // keep out of the ground
-    camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 7));
+    camera.position.lerp(new THREE.Vector3(cx, cy, cz), snapView ? 1 : Math.min(1, dt * 7));
+    snapView=false;
     camera.lookAt(target);
+    frameVillage(target);
   }
 
   // ---------- Ambient animation ----------

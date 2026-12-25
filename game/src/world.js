@@ -290,6 +290,7 @@
     }
     const chimney = box(0.8, 1.8, 0.8, M.stone, 2.2, 6.4, -1);
     g.add(chimney);
+    g.userData.cottage=new THREE.Box3().setFromObject(g);
     return g;
   }
 
@@ -321,6 +322,8 @@
     gate.add(box(7.2, 0.45, 0.6, M.roof, 0, 7.0, 0));
     const sign = box(2.6, 1.0, 0.14, M.cream, 0, 5.2, 0.4);
     gate.add(sign);
+    gate.userData.cottage=new THREE.Box3().setFromObject(gate);
+    well.userData.cottage=new THREE.Box3().setFromObject(well);
     g.add(gate);
     g.name = "village";
     return g;
