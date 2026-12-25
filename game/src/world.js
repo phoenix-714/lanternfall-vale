@@ -478,7 +478,29 @@ const Vale = (() => {
     door.position.set(0, 1.1, 2.42);
     g.add(door);
     g.position.set(spot.x, baseY, spot.z);
-    g.rotation.y = index * 1.13;
+    // Face the entrance toward the approach, with the same light as the beacon.
+    g.rotation.y = Math.atan2(-spot.x,-spot.z);
+    const trim = new THREE.MeshLambertMaterial({color:0x644038});
+    const course = new THREE.Mesh(new THREE.CylinderGeometry(2.28,2.32,.22,14),trim);
+    course.position.y=3.39;
+    const sill = new THREE.Mesh(new THREE.CylinderGeometry(2.52,2.56,.42,14),trim);
+    sill.position.y=.14;
+    const port = new THREE.InstancedMesh(new THREE.CylinderGeometry(.27,.27,.15,8),lampMat,12);
+    const frames = new THREE.InstancedMesh(new THREE.CylinderGeometry(.36,.36,.11,8),trim,12);
+    const pose = new THREE.Object3D();
+    for(let j=0;j<12;j++){
+      const angle=j*Math.PI/6;
+      pose.rotation.set(Math.PI/2,angle,0,'YXZ');
+      pose.position.set(2.20*Math.sin(angle),2.72,2.20*Math.cos(angle));
+      pose.updateMatrix();
+      frames.setMatrixAt(j,pose.matrix);
+      pose.translateY(.065);
+      pose.updateMatrix();
+      port.setMatrixAt(j,pose.matrix);
+    }
+    const seal = new THREE.Mesh(new THREE.OctahedronGeometry(.29),lampMat);
+    seal.position.set(0,1.53,2.45);
+    g.add(course,sill,port,frames,seal);
     scene.add(g);
     return { group: g, spot, lampMat, beam, lit: false, topY: baseY + y + 1.75 };
   }
