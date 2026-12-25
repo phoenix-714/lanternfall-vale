@@ -168,6 +168,17 @@
     .touch #atlas button {font-size:13px;padding:5px}
   }
   #pad #use.ready {background:#ffe3a3;color:#402444;box-shadow:0 0 18px #ffc65cb0}
+
+  .touch.held .hud {visibility:hidden}
+  @media(orientation:portrait) and (min-height:580px){
+    .touch #title {justify-content:flex-start;overflow:auto;box-sizing:border-box;padding:10vh 12px 18px;
+      background:linear-gradient(#151432bf,transparent 35%,transparent 58%,#19182dd9 82%);text-align:center}
+    .touch #title h1 {font-size:clamp(22px,7.3vw,44px);letter-spacing:.035em}
+    .touch #title p {font:14px/1.45 system-ui;padding:0 6px;margin:6px 0 0;background:transparent}
+    .touch #title .go {margin-top:max(12px,45vh);flex-shrink:0}
+    .touch #title .keys {margin-top:10px;font-size:13px;background:transparent}
+    .touch #title #save-info:empty {display:none}
+  }
 </style>
 </head>
 <body class="intro">

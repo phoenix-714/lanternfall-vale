@@ -65,6 +65,7 @@ with sync_playwright() as w:
         tap('#use')
         p.evaluate('run(10)')
         assert p.locator('#towers .lit').count()==i
+        assert p.evaluate("world.getObjectByName('letter-blossoms').count")==i*30
         print('tower',i)
     walk('()=>{for(const m of sparks.slice().reverse())if(m.visible)travel(m.position.x,m.position.z,1.1)}')
     assert p.locator('#star-count').text_content()=='30'

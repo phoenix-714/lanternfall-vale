@@ -49,6 +49,7 @@
   const tree = Vale.buildGreatTree(scene);
   const towers = Vale.TOWERS.map((spot, i) => Vale.buildLighthouse(scene, spot, i));
   const beacons=dressBeacons(scene,towers);
+  const letterVines=growLetterVines(tree,towers);
   // Lanterns are far apart. Only the closest lit tower illuminates the foreground.
   const beaconLight=new THREE.PointLight(0xffc46e,0,70,1.5);
   scene.add(beaconLight);
@@ -956,6 +957,7 @@
     });
 
     beacons(t,player.pos,low);
+    letterVines(dt,delivered,calm);
     flight(finished && !delivered && starCount>=12,t,player.pos);
     dusk(player.pos,groundY,t,dt,starCount,litCount,delivered,wet,surface,pace,calm,low);
     if(overlook(player.pos,t,low)&&started&&!shot){
@@ -1030,6 +1032,12 @@
         camera.lookAt(player.pos.x,player.pos.y+1.68,player.pos.z);
         camera.setViewOffset(innerWidth,innerHeight,-.245*innerWidth,0,innerWidth,innerHeight);
         courier.root.rotation.y=a-.24;
+      }else if(mobile&&innerHeight>=580&&innerWidth<=innerHeight){
+        const a=.94,d=Math.max(7.2,3.4*innerHeight/innerWidth);
+        camera.position.set(player.pos.x+Math.sin(a)*d,player.pos.y+2.65,player.pos.z+Math.cos(a)*d);
+        camera.lookAt(player.pos.x,player.pos.y+1.6,player.pos.z);
+        camera.setViewOffset(innerWidth,innerHeight,0,.102*innerHeight,innerWidth,innerHeight);
+        courier.root.rotation.y=a-.2;
       }
     }
     const night=updateSky(camera,t,dt,litCount,delivered,!!shot);
