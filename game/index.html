@@ -47,6 +47,7 @@
   #save-info {margin-top:10px;font-size:14px}
   #pause {position:fixed;inset:0;background:#141531bf;color:#fff4dc;z-index:10;text-align:center;display:grid;place-content:center;gap:clamp(5px,2vh,14px);overflow:auto}
   #pause[hidden], #restart[hidden] {display:none}
+  #recover {cursor:pointer;background:#191933cc;color:#fff0ce;border:1px solid #ffdb88;border-radius:12px;margin-top:8px;padding:5px 12px}
   #restart {margin-top:12px;font-size:12px;letter-spacing:.12em}
   #pause button {font-size:14px;letter-spacing:.1em}
   button:hover,button:focus-visible {box-shadow:0 0 16px #ffbd64aa}
@@ -148,6 +149,7 @@
   <p>One small courier. Five dark towers. A valley waiting for its light.</p>
   <button class="go">BEGIN JOURNEY</button>
   <button id="restart" hidden>NEW JOURNEY</button>
+  <button id="recover" hidden></button>
   <div id="save-info"></div>
   <div class="keys">Esc pause · WASD walk · Shift sprint · Space jump · Drag to look · E interact</div>
 </div>

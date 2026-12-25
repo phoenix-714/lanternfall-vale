@@ -158,6 +158,9 @@
   const saveKey = 'lanternfall.vale.journey.v1';
   const pauseMenu = document.getElementById('pause');
   const saveInfo = document.getElementById('save-info');
+  const recover=document.getElementById('recover');
+  const backupKey=saveKey+'.previous';
+  let backup=null,active=null;
   const restart = document.getElementById('restart');
   const quality = document.getElementById('quality');
   const motion=document.getElementById('motion');
@@ -209,6 +212,7 @@
       ['#title p','One small courier. Five dark towers. A valley waiting for its light.','一只橘猫，五座灯塔。山谷正等着你捎来星光。'],
       ['#title .go',saved?'CONTINUE':'BEGIN JOURNEY',saved?'继续旅程':'踏上旅程'],
       ['#restart','NEW JOURNEY','重新出发'],
+      ['#recover','Previous journey','上一段旅程'],
       ['#title .keys','Esc pause · WASD walk · Shift sprint · Space jump · Drag to look · E interact','WASD 移动 · Shift 奔跑 · 空格跳跃 · 拖动转向 · E 互动 · Esc 暂停'],
       ['#quest .sub','dusk settles over the valley of five towers','暮色降临，灯火待明'],
       ['#quest .task','Light five towers · Collect 12 sparks for the Tree','点亮五塔 · 带 12 颗星火到巨树送信'],
@@ -227,7 +231,10 @@
       'WASD 移动 · Shift 奔跑 · 空格跳跃<br>拖动转向 · 滚轮缩放 · E 互动 · Esc 暂停');
     if(saved) saveInfo.textContent=saved.lights.filter(Boolean).length+tr(' / 5 towers · ',' / 5 灯塔 · ')+
       saved.stars.filter(Boolean).length+tr(' / 30 starfire',' / 30 星火');
+    if(saved&&saved!==active)saveInfo.textContent+=saved===backup?
+      tr(' · Continue to restore',' · 继续旅程以恢复备份'):tr(' · Continue to import',' · 点继续旅程后导入');
     setMotion(calm);
+    if(saved===backup&&active)recover.textContent=tr('Current journey','当前旅程');
     delete restart.dataset.confirm;
     updateGuide();
   }
@@ -237,17 +244,24 @@
     localize();
   };
   function loadCheckpoint() {
-    if (shot) return;
-    try {
-      const data = JSON.parse(localStorage.getItem(saveKey));
-      if (!data) return;
-      if(!validSave(data))throw Error('Invalid checkpoint');
-      saved=data;
-      restart.hidden=false;
-    } catch {
-      saveInfo.textContent=tr('Save unavailable · Play a new journey','无法读取存档，可重新出发');
+    if(shot)return;
+    function read(key){
+      try{
+        const data=JSON.parse(localStorage.getItem(key));
+        return validSave(data)&&(!data.format||data.format===saveKey)?data:null;
+      }catch{return null;}
     }
+    active=read(saveKey);
+    backup=read(backupKey);
+    saved=active||backup;
+    restart.hidden=!saved;
+    recover.hidden=!active||!backup;
   }
+  recover.onclick=e=>{
+    e.stopPropagation();
+    saved=saved===backup?active:backup;
+    localize();
+  };
   document.getElementById('export').onclick=()=>{
     const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot())],{type:'application/json'}));
     const link=document.createElement('a');
@@ -274,7 +288,7 @@
       saved=data;
       restart.hidden=false;
       localize();
-      saveInfo.textContent+=tr(' · Continue to import',' · 点继续旅程后导入');
+
     } catch {
       saveInfo.textContent=tr('Invalid file. Current progress unchanged.','文件无效，原进度未改变。');
     }
@@ -323,13 +337,19 @@
       }
       saved=null;
     }
+    // Protect the current run once per explicit replacement, never on autosave.
+    if(active&&saved!==active){
+      try{localStorage.setItem(backupKey,JSON.stringify(active));}
+      catch{canSave=false;}
+    }
     if(saved)restore(saved);
     clock.getDelta();
     started=true;
     titleEl.style.display='none';
     document.body.classList.remove('intro');
     checkpoint();
-    if(!saved)toast(tr('Follow the gold stones through the red gate','沿金色石路穿过红旗村门'));
+    if(!canSave)toast(tr('Session only · Export from Esc','本次无法保存 · 可按 Esc 导出'));
+    else if(!saved)toast(tr('Follow the gold stones through the red gate','沿金色石路穿过红旗村门'));
     drawMinimap();
   });
   document.getElementById('resume').onclick=()=>setPaused(false);
