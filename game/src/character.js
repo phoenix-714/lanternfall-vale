@@ -151,9 +151,15 @@ function buildCourier() {
   lantern.position.set(0.44, 1.28, -0.42);
   const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.34, 8, 1, true),
     new THREE.MeshLambertMaterial({ color: 0x3c3a52, side: THREE.DoubleSide }));
-  lantern.add(cage);
+  // Leave the glass visible between the brass collars.
+  cage.scale.y=.16;
+  cage.position.y=-.155;
+  const collar=cage.clone();collar.position.y=.155;
+  lantern.add(cage,collar);
+  lantern.name='courier-lantern';
   const flame = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 10),
     new THREE.MeshBasicMaterial({ color: 0xffd98a }));
+  flame.position.y=0;
   lantern.add(flame);
   const lid = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.14, 8),
     new THREE.MeshLambertMaterial({ color: 0x3c3a52 }));
@@ -166,8 +172,9 @@ function buildCourier() {
   root.scale.setScalar(1.12);
 
   // Procedural animation: speed is 0..1 of sprint, phase advances with distance.
-  let phase = 0;
-  function animate(dt, speedNorm, airborne, t, swimming) {
+  let phase = 0, reply=0;
+  function greet(){reply=1;}
+  function animate(dt, speedNorm, airborne, t, swimming, calm) {
     phase += dt * (4 + speedNorm * 9) * (speedNorm > 0.02 ? 1 : 0);
     const swing = Math.sin(phase) * (0.25 + speedNorm * 0.75);
     if (swimming) {
@@ -198,10 +205,19 @@ function buildCourier() {
     tailSegs.forEach((seg, i) => {
       seg.rotation.z = Math.sin(t * 2.2 - i * 0.8) * (0.16 + speedNorm * 0.1);
     });
-    flame.scale.setScalar(1 + Math.sin(t * 11) * 0.13 + Math.sin(t * 23.7) * 0.07);
-    lanternLight.intensity = 1.45 + Math.sin(t * 9.3) * 0.18;
+    reply=calm?0:Math.max(0,reply-dt*1.35);
+    const lift=Math.sin(reply*Math.PI);
+    if(!swimming&&!airborne){
+      armR.rotation.x-=lift*1.12;
+      head.rotation.y+=lift*.34;
+    }
+    lantern.position.set(.44+.48*lift,1.28+.78*lift,-.42);
+    lantern.scale.setScalar(1.18+lift*.44);
+    const flicker=1+.09*Math.sin(t*9);
+    flame.scale.set(1.3*flicker,1.73,1.3*flicker);
+    lanternLight.intensity = 1.45 + lift*3 + Math.sin(t * 9.3) * 0.18;
     lantern.rotation.z = Math.sin(phase * 0.5) * 0.14 * speedNorm;
   }
 
-  return { root, animate, lanternLight };
+  return { root, animate, lanternLight, greet };
 }

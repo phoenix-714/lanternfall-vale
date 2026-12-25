@@ -285,6 +285,9 @@ const Vale = (() => {
       crowns.setColorAt(i,green);
     });
     scene.add(trunks, crowns);
+    const lightCrown=new THREE.LatheGeometry(crownG.parameters.points,4);
+    crowns.name='pine-crowns';
+    crowns.setDetail=low=>{crowns.geometry=low?lightCrown:crownG;};
     // Bake broad shade into the existing terrain vertices instead of shadow maps.
     const ground=scene.getObjectByName('meadow');
     if(ground){
@@ -624,6 +627,8 @@ const Vale = (() => {
     }
     petals.count=stems.count=n;
     scene.add(stems,petals);
+    petals.name='trail-flowers';
+    petals.setDetail=low=>{petals.count=stems.count=low?Math.ceil(n/3):n;};
     // lantern poles every so often beside the path
     const poleG = new THREE.CylinderGeometry(0.09, 0.12, 3.1, 6);
     const poleM = new THREE.MeshLambertMaterial({ color: 0x4a3a2c });

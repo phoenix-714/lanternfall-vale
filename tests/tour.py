@@ -22,6 +22,21 @@ with sync_playwright() as w:
       renderer.render=()=>{};
       window.cat=world.children.find(o=>o.isGroup&&o.position.z===105);
       window.key=(code,down=true)=>dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code}));
+      window.raised=0;
+      const lantern=cat.getObjectByName('courier-lantern');
+      window.measure=()=>{
+        const result=[];
+        for(let i=0;i<3;i++){
+          drawFrame.call(renderer,world,cam);
+          result.push(renderer.info.render.triangles);
+          if(i<2){
+            key('Escape');key('Escape',false);
+            document.querySelector('#quality').click();
+            document.querySelector('#resume').click();
+          }
+        }
+        return result;
+      };
       window.framesN=n=>{while(n--)tick()};
       window.orbit=dx=>{
         scene.dispatchEvent(new PointerEvent('pointerdown',{clientX:0}));
@@ -43,7 +58,7 @@ with sync_playwright() as w:
           const q=pts[i];
           while(Math.hypot(q.x-pos.x,q.z-pos.z)>.42){
             const aim=Math.atan2(pos.x-q.x,pos.z-q.z);
-            orbit((yaw-aim)/.0052);yaw=aim;tick();
+            orbit((yaw-aim)/.0052);yaw=aim;tick();raised=Math.max(raised,lantern.position.y);
             if(++n>40)throw Error('trail blocked '+i);
           }
           if(stops.includes(q)){key('KeyE');key('KeyE',false)}
@@ -60,12 +75,16 @@ with sync_playwright() as w:
         p.evaluate("document.querySelector('#toast').style.transition='none'; document.querySelector('#toast').style.opacity=0")
         p.screenshot(path=out/(name+'.jpg'),quality=88)
     shot('start')
+    triangles=p.evaluate("measure()")
+    print("triangles",triangles,flush=True)
+    assert triangles[0]==triangles[2] and triangles[1]<triangles[0]*.85
     sides=os.getenv("SIDES")
     if sides:
         p.evaluate("detours()")
     for stop in ([62,68,105,111,219] if sides else [18,36,44,76,132,170,220]):
         p.evaluate('n=>goTo(n)',stop)
         shot('path'+str(stop))
+    assert p.evaluate("raised")>1.98
     assert p.locator('#towers .lit').count()==5
     if sides:
         assert p.evaluate("JSON.parse(localStorage.getItem('lanternfall.vale.journey.v1')).gifts")==[True,True]

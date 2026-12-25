@@ -172,6 +172,9 @@
   let paused = false, low = false, saved = null, canSave = !shot;
   function setQuality(value) {
     low = value;
+    scene.getObjectByName('pine-crowns').setDetail(low);
+    scene.getObjectByName('trail-flowers').setDetail(low);
+    scene.getObjectByName('snowfall').geometry.setDrawRange(0,low?140:420);
     renderer.setPixelRatio(low ? Math.min(.8, devicePixelRatio) : Math.min(2,devicePixelRatio));
     quality.textContent = tr('Graphics · ' + (low ? 'Light' : 'Full'),low?'画质 · 轻量':'画质 · 完整');
   }
@@ -208,7 +211,7 @@
       ['#restart','NEW JOURNEY','重新出发'],
       ['#title .keys','Esc pause · WASD walk · Shift sprint · Space jump · Drag to look · E interact','WASD 移动 · Shift 奔跑 · 空格跳跃 · 拖动转向 · E 互动 · Esc 暂停'],
       ['#quest .sub','dusk settles over the valley of five towers','暮色降临，灯火待明'],
-      ['#quest .task','Carry starfire to the five lighthouses.','带上星火，点亮山谷中的五座灯塔。'],
+      ['#quest .task','Light five towers · Collect 12 sparks for the Tree','点亮五塔 · 带 12 颗星火到巨树送信'],
       ['#star-label','starfire','星火'],
       ['.cap','M · VALE MAP','M · 山谷地图'],
       ['#pause h2','Rest by the lantern','在灯火旁歇一歇'],
@@ -326,6 +329,7 @@
     titleEl.style.display='none';
     document.body.classList.remove('intro');
     checkpoint();
+    if(!saved)toast(tr('Follow the gold stones through the red gate','沿金色石路穿过红旗村门'));
     drawMinimap();
   });
   document.getElementById('resume').onclick=()=>setPaused(false);
@@ -471,6 +475,7 @@
     }
     const t=nearestUnlitTower();
     if (!t || finished) return;
+    courier.greet();
     ignite(t);
     checkpoint();
     if (litCount >= towers.length) {
@@ -739,7 +744,7 @@
     const stream=Brook.distance(player.pos.x,player.pos.z)<.8;
     const surface=stream ? Brook.level(player.pos.z) : Vale.WATER_Y;
     const wet=player.grounded && player.pos.y<surface-.04;
-    courier.animate(dt, player.speedNorm, !player.grounded, t,afloat);
+    courier.animate(dt, player.speedNorm, !player.grounded, t,afloat,calm);
 
     probe.copy(player.pos); probe.y += 1.4;
     // starfire motes: bob, spin, collect
@@ -751,6 +756,7 @@
       if (started && d < 2.1) {
         mote.taken = true;
         mote.mesh.visible = false;
+        courier.greet();
         starCount += 1;
         checkpoint();
         starEl.textContent = String(starCount);
@@ -761,7 +767,7 @@
     }
 
     const message=started&&gifts.update(player.pos,t,low);
-    if(message){toast(message);checkpoint();}
+    if(message){courier.greet();toast(message);checkpoint();}
     courier.lanternLight.intensity *= 1 + starCount / 10;
 
     // tower prompt + beam shimmer

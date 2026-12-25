@@ -131,7 +131,7 @@ const Dusk = (() => {
       drift.visible=!calm && cold>.005;
       if(drift.visible){
         drift.material.opacity=cold;
-        for(let i=0;i<flakes.count;i++){
+        for(let i=0;i<Math.min(flakes.count,snow.drawRange.count);i++){
           // Wrap a world-aligned volume so snow does not follow the player.
           const dx=(i*13.117+Math.sin(t*.6+i)*1.8-pos.x+2048)%32-16;
           const dz=(i*5.218+Math.sin(t*.75+i*7)-pos.z+2048)%32-16;
