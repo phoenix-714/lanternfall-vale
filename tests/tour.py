@@ -118,7 +118,25 @@ with sync_playwright() as w:
     shot('bridge')
     assert p.evaluate('cam.position.distanceTo(cat.position)>12'), 'bridge camera compressed'
     p.evaluate(journey[:journey.index('  walk(Brook.bridge')] + """
-      walk(Brook.bridge.x,20,.8);walk(10,20,1);walk(4,3,2);
+      walk(Brook.bridge.x,20,.8);walk(10,20,1);walk(-7.5,20,.65);
+      orbit((yaw-Math.PI/2)/.0052);framesN(10);
+    }""")
+    shot('court')
+    assert '旧驿站' in p.locator('#prompt').inner_text()
+    p.evaluate("""()=>{
+      key('KeyE');key('KeyE',false);framesN(62);
+      if(!world.getObjectByName('rescued-letters').visible)throw Error('letters');
+    }""")
+    shot('mail')
+    p.evaluate(journey[:journey.index('  walk(Brook.bridge')] + """
+      walk(10,20,1);walk(-7.5,20,.65);walk(-8,5,.8);walk(-5,-4,1);
+      framesN(160);
+      if(!JSON.parse(localStorage.getItem('lanternfall.vale.journey.v1')).post)throw Error('lost mail');
+      if(world.getObjectByName('rescued-letters').visible)throw Error('letters never settle');
+      key('KeyB');key('KeyB',false);
+      document.querySelector('#letters nav button[value="4"]').click();
+      if(!document.querySelector('#letters p').textContent.includes('小爪印'))throw Error('paw print');
+      key('Escape');key('Escape',false);
       walk(0,-18,8);
       key('KeyE');key('KeyE',false);framesN(210);
       if(world.getObjectByName('mail-flight').visible)throw Error('flock after delivery');

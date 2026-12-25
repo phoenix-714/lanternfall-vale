@@ -94,6 +94,14 @@ const Vale = (() => {
         (1-THREE.MathUtils.smoothstep(x,43,67))*(1-THREE.MathUtils.smoothstep(d,5,18));
       h=THREE.MathUtils.lerp(h,5.75+(x-24)*.24,weight);
     }
+    // A sheltered hollow and two shallow passes to the bridge and spring.
+    if(x<11&&x>-32&&z>-12&&z<43){
+      const court=1-THREE.MathUtils.smoothstep(Math.hypot(x+8,z-20),7,22);
+      const east=(1-THREE.MathUtils.smoothstep(Math.abs(z-20),3,10))*THREE.MathUtils.smoothstep(x,-10,-4)*(1-THREE.MathUtils.smoothstep(x,7,11));
+      const north=(1-THREE.MathUtils.smoothstep(Math.abs(x+8),3,11))*THREE.MathUtils.smoothstep(z,-12,1)*(1-THREE.MathUtils.smoothstep(z,15,21));
+      const floor=8.1-2.3*THREE.MathUtils.smoothstep(x,-4,10)-1.85*(1-THREE.MathUtils.smoothstep(z,-6,12));
+      h=THREE.MathUtils.lerp(h,floor,Math.max(court,east,north));
+    }
     const ridgeDistance=Math.hypot(x+65,z+138);
     h+=12*(1-THREE.MathUtils.smoothstep(ridgeDistance,6,31));
     const shelf=1-THREE.MathUtils.smoothstep(Math.hypot(x+59,z+154),9,30);
@@ -277,7 +285,7 @@ const Vale = (() => {
     const passage=returnCurve().getSpacedPoints(100).concat(...sidePaths(),overlookPath());
     for(let i=spots.length-1;i>=0;i--){
       const t=spots[i];
-      if(Math.hypot(t.x+59,t.z+154)<13||Math.hypot(t.x+65,t.z+138)<11||passage.some(p=>Math.hypot(p.x-t.x,p.z-t.z)<3.7))spots.splice(i,1);
+      if(Math.hypot(t.x+8,t.z-20)<12||Math.hypot(t.x+59,t.z+154)<13||Math.hypot(t.x+65,t.z+138)<11||passage.some(p=>Math.hypot(p.x-t.x,p.z-t.z)<3.7))spots.splice(i,1);
     }
     const trunkG = new THREE.CylinderGeometry(0.22, 0.34, 2.2, 6);
     // One swept profile per pine. Share geometry and tint by altitude.

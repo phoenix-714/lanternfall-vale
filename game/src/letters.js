@@ -1,6 +1,6 @@
 // Postmarks belong to the five towers. Lit flags are the only save state needed.
 'use strict';
-function createLetters(towers,tr,towerName,gifts) {
+function createLetters(towers,tr,towerName,gifts,post) {
   const notes=[
     ['To the keeper at the west shore',
       'The tide took our little boat out past the rocks. Then your light drew a gold thread across the water, all the way to the kitchen window. Soup is still warm.',
@@ -40,6 +40,9 @@ function createLetters(towers,tr,towerName,gifts) {
     if(towers[i].lit&&i===3&&gifts.items[1].found)body.textContent+=tr(
       ' P.S. I saw the berry on the Great Tree. Tomorrow I’ll bake an extra roll for our friend on the pass.',
       ' 又记，我在巨树上看见那颗红果子了。明天多烤一个小面包，给山岭上那位朋友。');
+    if(towers[i].lit&&i===4&&post.found)body.textContent+=tr(
+      ' In the old mail I found a drawing of a tiny orange paw. You once sent us a letter before you could write.',
+      ' 那叠旧信里有一张橘色的小爪印。原来你还不会写字的时候，就给我们寄过信了。');
     for (const b of stamps.children) b.setAttribute('aria-pressed',String(+b.value===current));
   }
   function open() {

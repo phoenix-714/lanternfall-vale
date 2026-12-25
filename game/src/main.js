@@ -57,6 +57,7 @@
   const motes = Vale.buildStarfire(scene);
   const overlook=buildOverlook(scene,towers);
   const shelfPath=Vale.overlookPath();
+  const post=buildPosthouse(scene,tree);
   const gifts=makeKeepsakes(scene,tree,tr);
   const fireflies = Vale.buildFireflies(scene);
 
@@ -145,7 +146,7 @@
   });
 
   const titleEl = document.getElementById('title');
-  const letters=createLetters(towers,tr,towerName,gifts);
+  const letters=createLetters(towers,tr,towerName,gifts,post);
   function openLetters() {
     setPaused(true);
     pauseMenu.hidden=true;
@@ -185,7 +186,7 @@
   }
   function snapshot() {
     return {
-      format:saveKey, gifts:gifts.flags(), lights:towers.map(t=>t.lit), stars:motes.map(m=>m.taken),
+      format:saveKey,post:post.found, gifts:gifts.flags(), lights:towers.map(t=>t.lit), stars:motes.map(m=>m.taken),
       x:player.pos.x,z:player.pos.z,yaw:camYaw,elapsed,low,delivered,calm
     };
   }
@@ -296,6 +297,7 @@
     }
   };
   function restore(data) {
+    post.restore(data.post);
     gifts.restore(data.gifts);
     camYaw=data.yaw;
     elapsed=data.elapsed;
@@ -405,6 +407,7 @@
   const landmarks=[Vale.VILLAGE,Vale.GREAT_TREE,...route.map(o=>o.spot)];
   const label=spot=>spot===Vale.VILLAGE ? tr('Village','村庄') :
     spot===Vale.GREAT_TREE ? tr('Great Tree','巨树') :
+    spot===post.center ? tr('Old Post','旧驿站') :
     spot===gifts.items[0].center ? tr('Pine Shelter','松果亭') :
     spot===gifts.items[1].center ? tr('Moon Pass','月牙岭') : towerName(spot);
   function closeMap() {
@@ -442,6 +445,7 @@
     }
     const current=destination();
     const revealed=gifts.items.filter(o=>o.found).map(o=>o.center);
+    if(post.found)revealed.push(post.center);
     [...landmarks,...revealed].forEach((o,i)=>{
       const x=coord(o.x),y=coord(o.z);
       const lit=towers.some(t=>t.spot===o && t.lit);
@@ -503,6 +507,11 @@
   }
 
   function tryLightTower() {
+    if(post.near(player.pos)){
+      post.release();courier.greet();checkpoint();
+      toast(tr('The old post · Letters fly to the Tree','旧驿站 · 积压的信件飞向巨树'));
+      return;
+    }
     if (finished && !delivered && starCount>=12 && treeDistance()<12) {
       delivered=true;
       if(!calm){
@@ -821,6 +830,11 @@
     if (nearbyTower) promptEl.textContent=tr('E · Light ','E · 点亮')+towerName(nearbyTower.spot);
     else if(atTree) promptEl.textContent=finished && starCount>=12 ?
       tr('E · Deliver the final letter','E · 送出最后一封信') : tr('Final letter · 5 lights + 12 starfire','送信条件 · 点亮五塔，收集 12 颗星火');
+    if(started&&post.near(player.pos)){
+      promptEl.style.display='block';
+      promptEl.textContent=tr('E · Release the forgotten mail','E · 寄出旧驿站的信');
+    }
+    post.update(player.pos,dt,t,calm,low);
     let nearestLight=70;
     beaconLight.intensity=0;
     towers.forEach((tw, i) => {
