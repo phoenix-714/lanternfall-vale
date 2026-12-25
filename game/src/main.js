@@ -60,6 +60,14 @@
 
   const keys = {};
   addEventListener('keydown', e => {
+    if (started && !e.repeat && (e.code==='KeyM' || e.code==='Escape') && !atlasMenu.hidden) {
+      closeMap();
+      return;
+    }
+    if (started && !paused && e.code==='KeyM' && !e.repeat) {
+      openMap();
+      return;
+    }
     if (e.code === 'Escape' && started && !e.repeat) {
       setPaused(!paused);
       return;
@@ -130,7 +138,7 @@
       ['#quest .sub','dusk settles over the valley of five towers','暮色降临，灯火待明'],
       ['#quest .task','Carry starfire to the five lighthouses.','带上星火，点亮山谷中的五座灯塔。'],
       ['#star-label','starfire','星火'],
-      ['.cap','VALE MAP · ROUTE','山谷地图 · 路线'],
+      ['.cap','M · VALE MAP','M · 山谷地图'],
       ['#pause h2','Rest by the lantern','在灯火旁歇一歇'],
       ['#resume','Resume · Esc','继续旅程 · Esc'],
       ['#home','Return to village','返回村庄'],
@@ -210,6 +218,7 @@
   });
   document.getElementById('resume').onclick=()=>setPaused(false);
   document.getElementById('home').onclick=()=>{
+    waypoint=null;
     player.pos.set(Vale.VILLAGE.x, Vale.heightAt(0,Vale.VILLAGE.z+9), Vale.VILLAGE.z+9);
     player.velY=0;player.grounded=true;player.heading=Math.PI;
     camYaw=.35;camPitch=.19;camDist=13.5;
@@ -249,7 +258,61 @@
   const directions = () => chinese ? ['北','东北','东','东南','南','西南','西','西北'] : ['N','NE','E','SE','S','SW','W','NW'];
   const route = Vale.ROUTE_ORDER.slice(1).map(i => towers[i]);
   const treeDistance=()=>Math.hypot(player.pos.x-Vale.GREAT_TREE.x,player.pos.z-Vale.GREAT_TREE.z);
+  let waypoint=null;
+  const atlasMenu=document.getElementById('atlas');
+  const places=document.getElementById('places');
+  const landmarks=[Vale.VILLAGE,Vale.GREAT_TREE,...route.map(o=>o.spot)];
+  const label=spot=>spot===Vale.VILLAGE ? tr('Village','村庄') :
+    spot===Vale.GREAT_TREE ? tr('Great Tree','巨树') : towerName(spot);
+  function closeMap() {
+    atlasMenu.hidden=true;
+    setPaused(false);
+    drawMinimap();
+  }
+  function openMap() {
+    setPaused(true);
+    pauseMenu.hidden=true;
+    atlasMenu.hidden=false;
+    drawMinimap();
+    const sheet=document.getElementById('map-sheet').getContext('2d');
+    const size=sheet.canvas.width;
+    sheet.drawImage(mapCtx.canvas,0,0,size,size);
+    const coord=x=>(x/Vale.SIZE+.5)*size;
+    places.replaceChildren();
+    const h=document.createElement('h2');
+    h.textContent=tr('Choose a destination','选择目的地');
+    places.append(h);
+    function button(text,action,style=''){
+      const el=document.createElement('button');
+      el.textContent=text;el.className=style;
+      el.onclick=()=>{action();closeMap();};
+      places.append(el);
+    }
+    const current=destination();
+    landmarks.forEach((o,i)=>{
+      const x=coord(o.x),y=coord(o.z);
+      const lit=towers.some(t=>t.spot===o && t.lit);
+      sheet.fillStyle='#211d40';
+      sheet.strokeStyle=o===current?'#fff2ae':'#beab8f';
+      sheet.lineWidth=o===current?6:2;
+      sheet.beginPath();sheet.arc(x,y,19,0,Math.PI*2);sheet.fill();sheet.stroke();
+      sheet.font='bold 23px Georgia';sheet.textAlign='center';
+      sheet.fillStyle=lit?'#ffca69':'#fff7db';
+      sheet.fillText(String(i+1),x,y+8);
+      const metres=Math.round(Math.hypot(o.x-player.pos.x,o.z-player.pos.z));
+      button((i+1)+'   '+label(o)+' · '+metres+tr(' m',' 米')+(lit?' ✓':''),
+        ()=>{waypoint=o;},o===current?'selected':lit?'done':'');
+    });
+    sheet.fillStyle='#ff8247';sheet.strokeStyle='#fff4dc';sheet.lineWidth=3;
+    sheet.beginPath();sheet.arc(coord(player.pos.x),coord(player.pos.z),8,0,Math.PI*2);
+    sheet.fill();sheet.stroke();
+    button(tr('Follow quest','跟随任务'),()=>{waypoint=null;});
+    button(tr('Close · M / Esc','关闭 · M / Esc'),()=>{});
+    places.lastElementChild.focus();
+  }
   function destination() {
+    if(waypoint && Math.hypot(player.pos.x-waypoint.x,player.pos.z-waypoint.z)<9) waypoint=null;
+    if(waypoint) return waypoint;
     const next=route.find(o=>!o.lit);
     if(next) return next.spot;
     if(!delivered && starCount>=12) return Vale.GREAT_TREE;
@@ -262,7 +325,7 @@
       const dx=next.x-player.pos.x, dz=next.z-player.pos.z;
       const turn=Math.atan2(dx,-dz)+camYaw;
       const arrow='↑↗→↘↓↙←↖'[(Math.round(turn*4/Math.PI)%8+8)%8];
-      targetEl.textContent=arrow+' '+(next.name ? towerName(next) : tr('Great Tree · final letter','巨树 · 最后一封信'))+' · '+Math.round(Math.hypot(dx,dz))+tr(' m',' 米');
+      targetEl.textContent=arrow+' '+(waypoint || next.name ? label(next) : tr('Great Tree · final letter','巨树 · 最后一封信'))+' · '+Math.round(Math.hypot(dx,dz))+tr(' m',' 米');
     } else if (!delivered) {
       targetEl.textContent=tr('✉ Gather '+(12-starCount)+' more for the Great Tree','✉ 再收集 '+(12-starCount)+' 颗星火前往巨树');
     } else {

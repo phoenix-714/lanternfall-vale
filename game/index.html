@@ -62,6 +62,15 @@
     #title {text-align:center}
     #prompt {font-size:14px;max-width:35vw}
   }
+  #atlas {position:fixed;inset:0;z-index:12;background:rgba(14,17,40,.88);color:#fff2cc;display:flex;gap:3vw;align-items:center;justify-content:center}
+  #atlas[hidden] {display:none}
+  #map-sheet {width:min(62vw,88vh,670px);border:2px solid #dcb975;border-radius:28px}
+  #atlas nav {display:grid;gap:clamp(2px,1vh,10px);width:min(31vw,285px);max-height:95vh;overflow:auto}
+  #atlas h2 {font-size:clamp(14px,3vh,24px);margin:0 0 .3em}
+  #atlas button {cursor:pointer;text-align:left;background:#2c2a47;border:1px solid #998066;border-radius:10px;color:#f8e9c4;padding:clamp(3px,1.15vh,11px) 10px;font:inherit;font-size:clamp(11px,2.2vh,16px)}
+  #atlas button.selected {color:#fff5bf;background:#554356;border-color:#ffdb8c}
+  #atlas button:hover {background:#514569}
+  #atlas .done {color:#ffd674}
 </style>
 </head>
 <body>
@@ -91,6 +100,10 @@
   <div class="keys">Esc pause · WASD walk · Shift sprint · Space jump · Drag to look · E interact</div>
 </div>
 
+<div id="atlas" role="dialog" aria-modal="true" aria-label="Map" hidden>
+  <canvas id="map-sheet" width="784" height="784"></canvas>
+  <nav id="places"></nav>
+</div>
 <div id="pause" role="dialog" aria-modal="true" aria-label="Paused" hidden>
   <h2>Rest by the lantern</h2>
   <div id="progress"></div>

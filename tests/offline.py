@@ -36,6 +36,13 @@ with sync_playwright() as w:
         dispatchEvent(new PointerEvent('pointermove',{clientX:dx}));
         dispatchEvent(new PointerEvent('pointerup'));
       };
+      key('KeyM');key('KeyM',false);
+      if(document.querySelectorAll('#places button').length!==9)throw Error('map');
+      document.querySelectorAll('#places button')[1].click();
+      if(!document.querySelector('#target').textContent.includes('Great Tree'))throw Error('pin');
+      key('KeyM');key('KeyM',false);
+      document.querySelectorAll('#places button')[7].click();
+      if(!document.querySelector('#target').textContent.includes('Westshore'))throw Error('quest');
       for(let i=0;i<8;i++){
         const prev=cat.position.clone();
         const f=cam.getWorldDirection(new THREE.Vector3());f.y=0;f.normalize();
