@@ -224,11 +224,12 @@
       ['#language','简体中文','English'],
       ['#import','Import save','导入存档'],
       ['#export','Export save','导出存档'],
-      ['#title p','One small courier. Five dark towers. A valley waiting for its light.','一只橘猫，五座灯塔。山谷正等着你捎来星光。'],
+      ['#title .eyebrow','✦　THE LAST LETTER','✦　星灯谷 · 最后一封信'],
+      ['#title p','Follow the golden stones to the coast. Five towers await your light.','沿金色石径穿过村门，去海边点亮第一座塔。'],
       ['#title .go',saved?'CONTINUE':'BEGIN JOURNEY',saved?'继续旅程':'踏上旅程'],
       ['#restart','NEW JOURNEY','重新出发'],
       ['#recover','Previous journey','上一段旅程'],
-      ['#title .keys','Esc pause · WASD walk · Shift sprint · Space jump · Drag to look · E interact','WASD 移动 · Shift 奔跑 · 空格跳跃 · 拖动转向 · E 互动 · Esc 暂停'],
+      ['#title .keys','Esc pause · WASD walk · Shift sprint · Space jump · Drag to look · E interact','WASD 移动 · 拖动转向 · E 互动 · Esc 暂停'],
       ['#quest .sub','dusk settles over the valley of five towers','暮色降临，灯火待明'],
       ['#quest .task','Light five towers · Collect 12 sparks for the Tree','点亮五塔 · 带 12 颗星火到巨树送信'],
       ['#star-label','starfire','星火'],
@@ -363,11 +364,12 @@
     if(saved)restore(saved);
     clock.getDelta();
     started=true;
+    camera.clearViewOffset();
     titleEl.style.display='none';
     document.body.classList.remove('intro');
     checkpoint();
     if(!canSave)toast(tr('Session only · Export from Esc','本次无法保存 · 可按 Esc 导出'));
-    else if(!saved)toast(tr('Follow the gold stones through the red gate','沿金色石路穿过红旗村门'));
+    else if(!saved)toast(tr('W to walk · Drag to turn · Follow the gold stones','W 前进 · 拖动转向 · 跟随金色石径'));
     drawMinimap();
   });
   document.getElementById('resume').onclick=()=>setPaused(false);
@@ -845,7 +847,7 @@
         checkpoint();
         starEl.textContent = String(starCount);
         if (starCount === motes.length) toast(tr('✦ All starfire gathered','✦ 集齐所有星火'));
-        else if (starCount === 1) toast(tr('✦ Starfire warms your lantern','✦ 星火让提灯更亮了'));
+        else if (starCount === 1) toast(tr('✦ Starfire collected · Press E at the tower','✦ 星火入灯 · 到塔下按 E 点亮'));
         else if (starCount % 6 === 0) toast(tr('✦ Lantern glow · ','✦ 提灯亮度 · ') + starCount + ' / 30');
       }
     }
@@ -928,6 +930,16 @@
     mapTick += dt;
     if (mapTick > 0.12) { mapTick = 0; drawMinimap(); }
 
+    if(!started){
+      camera.clearViewOffset();
+      if(innerWidth>=610&&innerWidth/innerHeight>1.2){
+        const a=.94;
+        camera.position.set(player.pos.x+Math.sin(a)*4.65,player.pos.y+2.17,player.pos.z+Math.cos(a)*4.65);
+        camera.lookAt(player.pos.x,player.pos.y+1.68,player.pos.z);
+        camera.setViewOffset(innerWidth,innerHeight,-.245*innerWidth,0,innerWidth,innerHeight);
+        courier.root.rotation.y=a-.24;
+      }
+    }
     const night=updateSky(camera,t,dt,litCount,delivered,!!shot);
     sun.intensity=1.7-.76*night;
     fill.intensity=.5+.29*night;

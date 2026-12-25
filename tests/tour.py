@@ -13,6 +13,7 @@ with sync_playwright() as w:
     p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
     p.add_init_script('window.requestAnimationFrame=cb=>{window.tick=cb;return 1}')
     p.goto(Path('game/index.html').resolve().as_uri())
+    p.screenshot(path=out/'title.jpg',quality=88)
     p.locator('.go').evaluate('el=>el.click()')
     p.evaluate("""()=>{
       THREE.Scene.prototype.onBeforeRender=function(r,s,c){window.cam=c;window.world=this;window.renderer=r};
@@ -87,7 +88,7 @@ with sync_playwright() as w:
     shelf=os.getenv("SHELF")
     if sides:
         p.evaluate("v=>{window.visitShelf=v;detours()}",bool(shelf))
-    for stop in ([62,68,105,111,125,129,250] if shelf else [62,68,105,111,219] if sides else [18,36,44,76,132,170,220]):
+    for stop in ([62,68,105,111,125,129,250] if shelf else [62,68,105,111,219] if sides else [5,18,36,42,44,76,120,132,170,207,220]):
         p.evaluate('n=>goTo(n)',stop)
         shot('path'+str(stop))
         if stop==129:

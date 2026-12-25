@@ -20,8 +20,8 @@ function buildCourier() {
   torso.position.y = 0.98;
   body.add(torso);
   const belly = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 12), cream);
-  belly.scale.set(0.8, 1.05, 0.72);
-  belly.position.set(0, 0.92, 0.2);
+  belly.scale.set(.78,.99,.64);
+  belly.position.set(0,.985,.328);
   body.add(belly);
 
   // head with ears, muzzle, eyes
@@ -81,6 +81,19 @@ function buildCourier() {
     mark.rotation.z=-side*.18;
     head.add(mark);
   }
+  // The forward-facing portrait needs markings that follow the forehead.
+  for(const s of [-1,0,1]){
+    const stripe=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),ginger);
+    stripe.scale.set(.032,s?.093:.139,.025);
+    stripe.position.set(s*.106,s?.325:.31,s?.311:.331);
+    stripe.rotation.x=-.81;
+    head.add(stripe);
+  }
+  for(const s of [-1,1]){
+    const curve=new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(0,-.09,.568),new THREE.Vector3(s*.06,-.18,.58),new THREE.Vector3(s*.125,-.13,.543));
+    head.add(new THREE.Mesh(new THREE.TubeGeometry(curve,7,.009,4,false),eyeMat));
+  }
   body.add(head);
 
   // red scarf: neck ring + a fluttering tail behind
@@ -88,6 +101,9 @@ function buildCourier() {
   ring.rotation.x = Math.PI / 2 - 0.18;
   ring.position.y = 1.52;
   body.add(ring);
+  const pin=new THREE.Mesh(new THREE.OctahedronGeometry(.108),new THREE.MeshLambertMaterial({color:0xffcb62}));
+  pin.position.set(.01,1.48,.482);
+  body.add(pin);
   const scarfTail = new THREE.Group();
   scarfTail.position.set(-.31, 1.54, -.42);
   const tailCloth = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.78, 0.05), scarfMat);

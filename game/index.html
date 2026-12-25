@@ -117,6 +117,20 @@
   }
   button:focus-visible {outline:3px solid #fff1aa;outline-offset:2px}
   #letters button:focus-visible {outline-color:#7b3d2c}
+  /* Keep the traveller and the start controls on opposite sides of the frame. */
+  #title .go {background:#ffdb99;color:#31233a;font-weight:700;border-color:#ffecba;letter-spacing:.12em}
+  @media(min-aspect-ratio:6/5) and (min-width:610px){
+    #title {align-items:flex-start;padding:62px 5.5vw 24px;box-sizing:border-box;text-align:left;
+      background:linear-gradient(90deg,#171629ed,#201d3bbd 39%,#1e1b331f 68%,transparent);overflow:auto;justify-content:safe center}
+    #title h1 {text-align:left;letter-spacing:.035em;font-size:clamp(30px,4.9vw,76px);line-height:1.06}
+    #title p {text-align:left;padding:0;background:none;font-style:normal;line-height:1.55;max-width:44vw;color:#fff5df}
+    #title .keys {text-align:left;max-width:43vw;line-height:1.65;padding:0;background:none;color:white}
+    #title #save-info {max-width:46vw}
+    #title #save-info:empty {display:none}
+    #title .eyebrow {color:#ffda9b;letter-spacing:.28em;margin-bottom:12px;font-size:clamp(12px,1.24vw,19px)}
+  }
+  @media(max-width:609px),(max-aspect-ratio:6/5){#title .eyebrow{display:none}}
+  @media(max-height:370px){#title .eyebrow{display:none}#title h1{font-size:25px}}
 </style>
 </head>
 <body class="intro">
@@ -145,6 +159,7 @@
   <input type="file" id="save-file" accept=".json,application/json" hidden>
   <button id="import">Import save</button>
   <button id="language">简体中文</button>
+  <div class="eyebrow">✦　星灯谷</div>
   <h1>Lanternfall Vale</h1>
   <p>One small courier. Five dark towers. A valley waiting for its light.</p>
   <button class="go">BEGIN JOURNEY</button>
