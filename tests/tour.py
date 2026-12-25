@@ -82,7 +82,7 @@ with sync_playwright() as w:
     shot('start')
     triangles=p.evaluate("measure()")
     print("triangles",triangles,flush=True)
-    assert triangles[0]==triangles[2] and triangles[1]<triangles[0]*.85
+    assert triangles[0]==triangles[2] and triangles[1]<triangles[0]*.7
     sides=os.getenv("SIDES")
     shelf=os.getenv("SHELF")
     if sides:
@@ -95,6 +95,11 @@ with sync_playwright() as w:
             p.evaluate("key('KeyM');key('KeyM',false)")
             assert p.locator('#places button').count()==11
             p.screenshot(path=out/'map.jpg',quality=88)
+            p.locator('#places button').first.focus()
+            p.keyboard.press('Shift+Tab')
+            assert p.evaluate('document.activeElement===document.querySelector("#places").lastElementChild')
+            p.keyboard.press('Tab')
+            assert p.evaluate('document.activeElement===document.querySelector("#places button")')
             p.evaluate("key('KeyM');key('KeyM',false)")
         if stop==44:
             assert p.evaluate("world.getObjectByName('bloom-0').count") in range(1,200)

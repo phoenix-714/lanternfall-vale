@@ -68,7 +68,10 @@ function plantGardens(scene){
         k%2?0x497d62:0x82a965,null,.5*Math.cos(k+j));
     }
   }
-  batch(leaves,new THREE.IcosahedronGeometry(1,0),'orchard');
+  const crown=new THREE.IcosahedronGeometry(1,0);
+  const simple=new THREE.OctahedronGeometry(1.2);
+  const orchard=batch(leaves,crown,'orchard');
+  orchard.setDetail=low=>{orchard.geometry=low?simple:crown;};
   batch(timber,new THREE.BoxGeometry(),'garden-wood');
   batch(petals,new THREE.IcosahedronGeometry(1,0),'sill-flowers');
 }

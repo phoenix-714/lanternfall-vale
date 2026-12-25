@@ -86,6 +86,16 @@
     for(const code in keys) keys[code]=false;
   }
   addEventListener('keydown', e => {
+    if(started&&paused&&e.code==='Tab'){
+      const dialog=document.querySelector('[role=dialog]:not([hidden])');
+      if(dialog){
+        const list=dialog.querySelectorAll('button:not([hidden]):not(:disabled)');
+        const first=list[0],last=list[list.length-1];
+        if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+        else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+      }
+      return;
+    }
     if (started && !e.repeat && letters.visible() && ['KeyB','Escape'].includes(e.code)) {
       closeLetters();
       return;
@@ -179,8 +189,9 @@
   let paused = false, low = false, saved = null, canSave = !shot;
   function setQuality(value) {
     low = value;
-    scene.getObjectByName('pine-crowns').setDetail(low);
-    scene.getObjectByName('trail-flowers').setDetail(low);
+    for(const name of ['pine-crowns','pine-trunks','guiding-stones','orchard','trail-flowers']){
+      scene.getObjectByName(name).setDetail(low);
+    }
     scene.getObjectByName('snowfall').geometry.setDrawRange(0,low?140:420);
     renderer.setPixelRatio(low ? Math.min(.8, devicePixelRatio) : Math.min(2,devicePixelRatio));
     quality.textContent = tr('Graphics · ' + (low ? 'Light' : 'Full'),low?'画质 · 轻量':'画质 · 完整');
@@ -193,7 +204,7 @@
   }
   function validSave(data) {
     const flags=(a,n)=>Array.isArray(a) && a.length===n && a.every(f=>typeof f==='boolean');
-    return data && (data.gifts===undefined||flags(data.gifts,2)) && flags(data.lights,towers.length) && flags(data.stars,motes.length) &&
+    return data && (data.post===undefined||typeof data.post==="boolean") && (data.gifts===undefined||flags(data.gifts,2)) && flags(data.lights,towers.length) && flags(data.stars,motes.length) &&
       [data.x,data.z,data.yaw,data.elapsed].every(Number.isFinite) &&
       Math.max(Math.abs(data.x),Math.abs(data.z))<=Vale.SIZE*.47 &&
       Math.abs(data.yaw)<1e7 && data.elapsed>=0 && data.elapsed<1e9;
@@ -237,6 +248,8 @@
       saved.stars.filter(Boolean).length+tr(' / 30 starfire',' / 30 星火');
     if(saved&&saved!==active)saveInfo.textContent+=saved===backup?
       tr(' · Continue to restore',' · 继续旅程以恢复备份'):tr(' · Continue to import',' · 点继续旅程后导入');
+    atlasMenu.setAttribute('aria-label',tr('Map','山谷地图'));
+    pauseMenu.setAttribute('aria-label',tr('Paused','已暂停'));
     setMotion(calm);
     if(saved===backup&&active)recover.textContent=tr('Current journey','当前旅程');
     delete restart.dataset.confirm;
@@ -445,9 +458,9 @@
       places.append(el);
     }
     const current=destination();
-    const revealed=gifts.items.filter(o=>o.found).map(o=>o.center);
-    if(post.found)revealed.push(post.center);
-    [...landmarks,...revealed].forEach((o,i)=>{
+    // Keep each discovery number stable even if it was visited out of order.
+    [...landmarks,...gifts.items.map(o=>o.found?o.center:null),post.found?post.center:null].forEach((o,i)=>{
+      if(!o)return;
       const x=coord(o.x),y=coord(o.z);
       const lit=towers.some(t=>t.spot===o && t.lit);
       sheet.fillStyle='#211d40';
@@ -472,10 +485,10 @@
     places.append(note);
     button(tr('Follow quest','跟随任务'),()=>{waypoint=null;});
     button(tr('Close · M / Esc','关闭 · M / Esc'),()=>{});
-    places.lastElementChild.focus();
+    (places.querySelector('.selected')||places.querySelector('button')).focus();
   }
   function destination() {
-    if(waypoint && Math.hypot(player.pos.x-waypoint.x,player.pos.z-waypoint.z)<(gifts.items.some(o=>o.center===waypoint)?4:9)) waypoint=null;
+    if(waypoint && Math.hypot(player.pos.x-waypoint.x,player.pos.z-waypoint.z)<(waypoint===post.center||gifts.items.some(o=>o.center===waypoint)?4:9)) waypoint=null;
     if(waypoint) return waypoint;
     const next=route.find(o=>!o.lit);
     if(next) return next.spot;

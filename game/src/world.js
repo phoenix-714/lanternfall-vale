@@ -308,7 +308,10 @@ const Vale = (() => {
       crowns.setColorAt(i,green);
     });
     scene.add(trunks, crowns);
-    const lightCrown=new THREE.LatheGeometry(crownG.parameters.points,4);
+    const lightCrown=new THREE.LatheGeometry(crownG.parameters.points.filter((p,i)=>i!==3&&i!==4),4);
+    const lightTrunk=new THREE.CylinderGeometry(.22,.34,2.2,4,1,true);
+    trunks.name='pine-trunks';
+    trunks.setDetail=low=>{trunks.geometry=low?lightTrunk:trunkG;};
     for(const geo of [crownG,lightCrown]){
       const p=geo.attributes.position, tint=[];
       for(let i=0;i<p.count;i++){
@@ -658,6 +661,9 @@ const Vale = (() => {
     const stoneG = new THREE.SphereGeometry(0.42, 8, 6);
     const stoneM = new THREE.MeshBasicMaterial({ color: 0xffb066 });
     const stones = new THREE.InstancedMesh(stoneG, stoneM, pts.length);
+    const pebble=new THREE.IcosahedronGeometry(.42,0);
+    stones.name='guiding-stones';
+    stones.setDetail=low=>{stones.geometry=low?pebble:stoneG;};
     const m = new THREE.Matrix4();
     pts.forEach((p, i) => {
       const s = i % 6 === 0 ? 1.5 : 0.8;

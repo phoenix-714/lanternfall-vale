@@ -25,6 +25,7 @@ with tempfile.TemporaryDirectory(prefix="星灯谷 playtest ") as work:
     for f in (root/'game').rglob('*'):
         if f.is_file():assert f.read_bytes()==(root/'out'/f.relative_to(root)).read_bytes()
     run('node','tests/trail.cjs',cwd=root)
+    run('node','tests/reach.cjs',cwd=root)
     for test in ['diagnostics','offline','live']:
         run(sys.executable,'-u','tests/'+test+'.py',cwd=root)
     print('Verified offline package, build and live controls.')

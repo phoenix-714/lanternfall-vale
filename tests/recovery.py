@@ -20,7 +20,7 @@ with sync_playwright() as w:
     p.reload()
     p.evaluate("""()=>{
         const old=JSON.parse(localStorage.getItem(k));
-        delete old.gifts;
+        delete old.gifts;delete old.post;
         old.lights[0]=true;
         localStorage.setItem(k,JSON.stringify(old));
     }""")
@@ -30,7 +30,7 @@ with sync_playwright() as w:
     p.reload()
     p.evaluate("""()=>{
         const run=JSON.parse(localStorage.getItem(k));
-        run.gifts=[true,true];
+        run.gifts=[true,true];run.post=true;
         localStorage.setItem(k,JSON.stringify(run));
     }""")
     p.reload()
@@ -43,7 +43,7 @@ with sync_playwright() as w:
     assert '恢复备份' in p.locator('#save-info').inner_text()
     assert not any(read()['lights'])
     click('.go')
-    assert read()['lights'][0] and all(read()['gifts'])
+    assert read()['lights'][0] and all(read()['gifts']) and read()['post']
     p.reload()
     p.evaluate("localStorage.setItem(k,'{')")
     p.reload()
