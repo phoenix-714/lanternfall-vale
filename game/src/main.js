@@ -5,6 +5,13 @@
 (() => {
   const params = new URLSearchParams(location.search);
   const shot = params.get('shot');
+  let chinese = !shot && navigator.language.startsWith('zh');
+  try {
+    const preference=localStorage.getItem('lanternfall.language');
+    if (!shot && preference) chinese=preference==='zh';
+  } catch { /* language selection also works without storage */ }
+  const tr=(en,zh)=>chinese?zh:en;
+  const towerName=spot=>tr(spot.name,['西岸灯塔','烬角灯塔','松落灯塔','雪冠灯塔','北辰灯塔'][Vale.TOWERS.indexOf(spot)]);
 
   const canvas = document.getElementById('scene');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -98,7 +105,7 @@
   function setQuality(value) {
     low = value;
     renderer.setPixelRatio(low ? Math.min(.8, devicePixelRatio) : Math.min(2,devicePixelRatio));
-    quality.textContent = 'Graphics · ' + (low ? 'Light' : 'Full');
+    quality.textContent = tr('Graphics · ' + (low ? 'Light' : 'Full'),low?'画质 · 轻量':'画质 · 完整');
   }
   function checkpoint() {
     if (!started || !canSave) return;
@@ -109,9 +116,39 @@
       }));
     } catch {
       canSave=false;
-      toast('Storage unavailable · Session only');
+      toast(tr('Storage unavailable · Session only','无法存档，进度仅本次有效'));
     }
   }
+  function localize() {
+    document.documentElement.lang=tr('en','zh-CN');
+    const labels=[
+      ['#language','简体中文','English'],
+      ['#title p','One small courier. Five dark towers. A valley waiting for its light.','一只橘猫，五座灯塔。山谷正等着你捎来星光。'],
+      ['#title .go',saved?'CONTINUE':'BEGIN JOURNEY',saved?'继续旅程':'踏上旅程'],
+      ['#restart','NEW JOURNEY','重新出发'],
+      ['#title .keys','Esc pause · WASD walk · Shift sprint · Space jump · Drag to look · E interact','WASD 移动 · Shift 奔跑 · 空格跳跃 · 拖动转向 · E 互动 · Esc 暂停'],
+      ['#quest .sub','dusk settles over the valley of five towers','暮色降临，灯火待明'],
+      ['#quest .task','Carry starfire to the five lighthouses.','带上星火，点亮山谷中的五座灯塔。'],
+      ['#star-label','starfire','星火'],
+      ['.cap','VALE MAP · ROUTE','山谷地图 · 路线'],
+      ['#pause h2','Rest by the lantern','在灯火旁歇一歇'],
+      ['#resume','Resume · Esc','继续旅程 · Esc'],
+      ['#home','Return to village','返回村庄'],
+    ];
+    for (const [sel,en,zh] of labels) document.querySelector(sel).textContent=tr(en,zh);
+    document.querySelector('#hint').innerHTML=tr(
+      'WASD walk · Shift sprint · Space jump<br>Drag to look · Wheel zoom · E interact · Esc pause',
+      'WASD 移动 · Shift 奔跑 · 空格跳跃<br>拖动转向 · 滚轮缩放 · E 互动 · Esc 暂停');
+    if(saved) saveInfo.textContent=saved.lights.filter(Boolean).length+tr(' / 5 towers · ',' / 5 灯塔 · ')+
+      saved.stars.filter(Boolean).length+tr(' / 30 starfire',' / 30 星火');
+    delete restart.dataset.confirm;
+    updateGuide();
+  }
+  document.getElementById('language').onclick=e=>{
+    e.stopPropagation();chinese=!chinese;
+    try {localStorage.setItem('lanternfall.language',tr('en','zh'));} catch {}
+    localize();
+  };
   function loadCheckpoint() {
     if (shot) return;
     try {
@@ -122,12 +159,9 @@
         ![data.x,data.z,data.yaw,data.elapsed].every(Number.isFinite) ||
         Math.max(Math.abs(data.x),Math.abs(data.z))>Vale.SIZE*.47 || data.elapsed<0) return;
       saved=data;
-      titleEl.querySelector('.go').textContent='CONTINUE';
       restart.hidden=false;
-      saveInfo.textContent=data.lights.filter(Boolean).length+' / 5 towers · '+
-        data.stars.filter(Boolean).length+' / 30 starfire';
     } catch {
-      saveInfo.textContent='Save unavailable · Play a new journey';
+      saveInfo.textContent=tr('Save unavailable · Play a new journey','无法读取存档，可重新出发');
     }
   }
   function restore(data) {
@@ -139,7 +173,7 @@
     towers.forEach((o,i)=>{ if(data.lights[i]) ignite(o); });
     finished=litCount===towers.length;
     delivered=finished && data.delivered===true && data.stars.filter(Boolean).length>=12;
-    if(finished) document.querySelector('.task').textContent='All five towers shine. Explore freely.';
+    if(finished) document.querySelector('.task').textContent=tr('All five towers shine. Explore freely.','五座灯塔已点亮，自由探索吧。');
     motes.forEach((m,i)=>{
       m.taken=data.stars[i];m.mesh.visible=!m.taken;
       if(m.taken) starCount++;
@@ -153,8 +187,8 @@
     for (const k in keys) keys[k]=false;
     if(value) {
       checkpoint();
-      document.getElementById('progress').textContent=litCount+' / 5 lights · '+starCount+
-        ' / 30 starfire · '+(canSave?'Saved locally':'Session only');
+      document.getElementById('progress').textContent=litCount+tr(' / 5 lights · ',' / 5 灯塔 · ')+starCount+
+        tr(' / 30 starfire · ',' / 30 星火 · ')+(canSave?tr('Saved locally','已存档'):tr('Session only','仅本次有效'));
       document.getElementById('resume').focus();
     }
     clock.getDelta();
@@ -163,7 +197,7 @@
     if(e.target===restart) {
       if(!restart.dataset.confirm) {
         restart.dataset.confirm='yes';
-        restart.textContent='REPLACE SAVED JOURNEY?';
+        restart.textContent=tr('REPLACE SAVED JOURNEY?','再次点击，替换旧存档');
         return;
       }
       saved=null;
@@ -212,7 +246,7 @@
 
   const targetEl = document.getElementById('target');
   const compass = document.getElementById('compass');
-  const directions = ['N','NE','E','SE','S','SW','W','NW'];
+  const directions = () => chinese ? ['北','东北','东','东南','南','西南','西','西北'] : ['N','NE','E','SE','S','SW','W','NW'];
   const route = Vale.ROUTE_ORDER.slice(1).map(i => towers[i]);
   const treeDistance=()=>Math.hypot(player.pos.x-Vale.GREAT_TREE.x,player.pos.z-Vale.GREAT_TREE.z);
   function destination() {
@@ -223,17 +257,17 @@
   }
   function updateGuide() {
     const next=destination();
-    compass.textContent = '◇ ' + directions[(Math.round(-camYaw * 4/Math.PI)%8+8)%8];
+    compass.textContent = '◇ ' + directions()[(Math.round(-camYaw * 4/Math.PI)%8+8)%8];
     if (next) {
       const dx=next.x-player.pos.x, dz=next.z-player.pos.z;
       const turn=Math.atan2(dx,-dz)+camYaw;
       const arrow='↑↗→↘↓↙←↖'[(Math.round(turn*4/Math.PI)%8+8)%8];
-      targetEl.textContent=arrow+' '+(next.name || 'Great Tree · final letter')+' · '+Math.round(Math.hypot(dx,dz))+' m';
+      targetEl.textContent=arrow+' '+(next.name ? towerName(next) : tr('Great Tree · final letter','巨树 · 最后一封信'))+' · '+Math.round(Math.hypot(dx,dz))+tr(' m',' 米');
     } else if (!delivered) {
-      targetEl.textContent='✉ Gather '+(12-starCount)+' more for the Great Tree';
+      targetEl.textContent=tr('✉ Gather '+(12-starCount)+' more for the Great Tree','✉ 再收集 '+(12-starCount)+' 颗星火前往巨树');
     } else {
-      targetEl.textContent=starCount===30 ? '✦ All 30 gathered · Vale restored' :
-        '✉ Letter delivered · Seek the last '+(30-starCount)+' sparks';
+      targetEl.textContent=starCount===30 ? tr('✦ All 30 gathered · Vale restored','✦ 星火集齐，山谷重明') :
+        tr('✉ Letter delivered · Seek the last '+(30-starCount)+' sparks','✉ 已送达 · 还剩 '+(30-starCount)+' 颗星火');
     }
   }
 
@@ -251,7 +285,7 @@
       delivered=true;
       camYaw=Math.atan2(player.pos.x-Vale.GREAT_TREE.x,player.pos.z-Vale.GREAT_TREE.z);
       camPitch=.09;camDist=18;
-      toast('✉ The last letter flies home · Lanterns rise');
+      toast(tr('✉ The last letter flies home · Lanterns rise','✉ 最后一封信已送达，纸灯升空了'));
       checkpoint();drawMinimap();
       return;
     }
@@ -262,10 +296,10 @@
     if (litCount >= towers.length) {
       finished = true;
       const mins = Math.max(1, Math.round(elapsed / 60));
-      document.querySelector(".task").textContent = "All five towers shine. Explore freely.";
-      toast('✦ The vale is lit ✦  ' + mins + ' min · ' + starCount + ' starfire');
+      document.querySelector(".task").textContent = tr('All five towers shine. Explore freely.','五座灯塔已点亮，自由探索吧。');
+      toast(tr('✦ The vale is lit ✦  ' + mins + ' min · ' + starCount + ' starfire','✦ 山谷重明 · '+mins+' 分钟 · '+starCount+' 颗星火'));
     } else {
-      toast(t.spot.name + ' is lit  ·  ' + litCount + ' of 5');
+      toast(towerName(t.spot)+tr(' is lit · ','已点亮 · ')+litCount+' / 5');
     }
   }
 
@@ -364,6 +398,7 @@
   }
   if (shot) applyShot(shot);
   else loadCheckpoint();
+  localize();
 
   // --- main loop ---------------------------------------------------------------
   const clock = new THREE.Clock();
@@ -487,9 +522,9 @@
         starCount += 1;
         checkpoint();
         starEl.textContent = String(starCount);
-        if (starCount === motes.length) toast('✦ All starfire gathered');
-        else if (starCount === 1) toast('✦ Starfire warms your lantern');
-        else if (starCount % 6 === 0) toast('✦ Lantern glow · ' + starCount + ' / 30');
+        if (starCount === motes.length) toast(tr('✦ All starfire gathered','✦ 集齐所有星火'));
+        else if (starCount === 1) toast(tr('✦ Starfire warms your lantern','✦ 星火让提灯更亮了'));
+        else if (starCount % 6 === 0) toast(tr('✦ Lantern glow · ','✦ 提灯亮度 · ') + starCount + ' / 30');
       }
     }
 
@@ -499,9 +534,9 @@
     const nearbyTower=nearestUnlitTower();
     const atTree=treeDistance()<12 && !delivered;
     promptEl.style.display = started && (nearbyTower || atTree) ? 'block' : 'none';
-    if (nearbyTower) promptEl.textContent='E · Light '+nearbyTower.spot.name;
+    if (nearbyTower) promptEl.textContent=tr('E · Light ','E · 点亮')+towerName(nearbyTower.spot);
     else if(atTree) promptEl.textContent=finished && starCount>=12 ?
-      'E · Deliver the final letter' : 'Final letter · 5 lights + 12 starfire';
+      tr('E · Deliver the final letter','E · 送出最后一封信') : tr('Final letter · 5 lights + 12 starfire','送信条件 · 点亮五塔，收集 12 颗星火');
     towers.forEach((tw, i) => {
       if (tw.beam.visible) tw.beam.material.opacity = 0.13 + Math.sin(t * 1.6 + i) * 0.035;
     });

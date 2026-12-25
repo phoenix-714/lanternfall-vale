@@ -36,7 +36,8 @@
            background: radial-gradient(ellipse at 50% 72%, rgba(255,140,60,.20), rgba(12,14,38,.55) 70%); color: #fff7e6; cursor: pointer; }
   #title h1 { font-size: 64px; margin: 0; letter-spacing: .1em; color: #ffe3ae; text-shadow: 0 3px 26px rgba(255,140,50,.55); font-weight: 600; }
   #title p { font-size: 18px; font-style: italic; opacity: .92; margin: 10px 0 26px; text-shadow: 0 1px 8px #000; }
-  #title .go, #pause button, #restart { cursor:pointer; color:#ffe3ae; font-family:inherit;
+  #language {position:absolute;right:16px;top:16px;padding:8px 15px;letter-spacing:normal}
+  #language, #title .go, #pause button, #restart { cursor:pointer; color:#ffe3ae; font-family:inherit;
  font-size: 16px; letter-spacing: .3em; border: 1px solid rgba(255,196,110,.8); border-radius: 999px;
                padding: 11px 30px 11px 34px; background: rgba(24,20,52,.55); }
   #title .keys { margin-top: 22px; font-size: 13.5px; opacity: .9; text-shadow: 0 1px 6px #000; }
@@ -73,7 +74,7 @@
   <div id="target"></div><div id="towers"><span>♜</span><span>♜</span><span>♜</span><span>♜</span><span>♜</span></div>
 </div>
 <div class="hud" id="compass">W&nbsp;&nbsp;·&nbsp;&nbsp;N&nbsp;&nbsp;·&nbsp;&nbsp;E</div>
-<div class="hud" id="stars">✦ starfire <span class="n" id="star-count">0</span> / 30</div>
+<div class="hud" id="stars">✦ <span id="star-label">starfire</span> <span class="n" id="star-count">0</span> / 30</div>
 <div class="hud" id="minimap-wrap"><canvas id="minimap" width="196" height="196"></canvas><div class="cap">VALE MAP · ROUTE</div></div>
 <div class="hud" id="hint"><b>WASD</b> walk · <b>Shift</b> sprint · <b>Space</b> jump<br>
 <b>Drag mouse</b> look · <b>Wheel</b> zoom · <b>E</b> light tower · Esc pause</div>
@@ -81,6 +82,7 @@
 <div class="hud" id="toast" role="status"></div>
 
 <div id="title">
+  <button id="language">简体中文</button>
   <h1>Lanternfall Vale</h1>
   <p>One small courier. Five dark towers. A valley waiting for its light.</p>
   <button class="go">BEGIN JOURNEY</button>

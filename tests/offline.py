@@ -4,12 +4,16 @@ from playwright.sync_api import sync_playwright
 import os
 with sync_playwright() as w:
     browser = w.chromium.launch(executable_path=os.getenv('CHROME'), args=['--enable-unsafe-swiftshader'])
-    page = browser.new_page(offline=True, viewport={'width': 640, 'height': 400})
+    page = browser.new_page(locale="en-US",offline=True, viewport={'width': 640, 'height': 400})
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.add_init_script('window.requestAnimationFrame = cb => { window.tick = cb; return 1 }')
     page.goto(Path('game/index.html').resolve().as_uri(), timeout=120000)
     assert not errors, errors
+    page.locator('#language').evaluate('(el)=>el.click()')
+    assert '西岸灯塔' in page.locator('#target').text_content()
+    assert page.locator('.go').text_content()=='踏上旅程'
+    page.locator('#language').evaluate('(el)=>el.click()')
     page.mouse.click(320,200)
     assert not page.locator('#title').is_visible()
     if os.getenv("PREVIEW"):
