@@ -157,6 +157,15 @@
   const saveInfo = document.getElementById('save-info');
   const restart = document.getElementById('restart');
   const quality = document.getElementById('quality');
+  const motion=document.getElementById('motion');
+  let calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function setMotion(value) {
+    calm=value;
+    motion.textContent=tr(calm?'Effects · Reduced':'Effects · Full',calm?'动态效果 · 减少':'动态效果 · 完整');
+    fireflies.visible=!calm;
+    document.getElementById('toast').style.transition=calm?'none':'';
+  }
+  motion.onclick=()=>{setMotion(!calm);checkpoint();};
   let paused = false, low = false, saved = null, canSave = !shot;
   function setQuality(value) {
     low = value;
@@ -166,7 +175,7 @@
   function snapshot() {
     return {
       format:saveKey, lights:towers.map(t=>t.lit), stars:motes.map(m=>m.taken),
-      x:player.pos.x,z:player.pos.z,yaw:camYaw,elapsed,low,delivered
+      x:player.pos.x,z:player.pos.z,yaw:camYaw,elapsed,low,delivered,calm
     };
   }
   function validSave(data) {
@@ -212,6 +221,7 @@
       'WASD 移动 · Shift 奔跑 · 空格跳跃<br>拖动转向 · 滚轮缩放 · E 互动 · Esc 暂停');
     if(saved) saveInfo.textContent=saved.lights.filter(Boolean).length+tr(' / 5 towers · ',' / 5 灯塔 · ')+
       saved.stars.filter(Boolean).length+tr(' / 30 starfire',' / 30 星火');
+    setMotion(calm);
     delete restart.dataset.confirm;
     updateGuide();
   }
@@ -267,6 +277,7 @@
     camYaw=data.yaw;
     elapsed=data.elapsed;
     setQuality(data.low===true);
+    if(typeof data.calm==="boolean")setMotion(data.calm);
     player.pos.set(data.x,floorAt(data.x,data.z),data.z);
     // Saved coordinates can intersect objects added by a later map revision.
     if(Vale.solids.some(o=>separate(player.pos,o,.5,true))) {
@@ -446,8 +457,10 @@
   function tryLightTower() {
     if (finished && !delivered && starCount>=12 && treeDistance()<12) {
       delivered=true;
-      camYaw=Math.atan2(player.pos.x-Vale.GREAT_TREE.x,player.pos.z-Vale.GREAT_TREE.z);
-      camPitch=.09;camDist=18;
+      if(!calm){
+        camYaw=Math.atan2(player.pos.x-Vale.GREAT_TREE.x,player.pos.z-Vale.GREAT_TREE.z);
+        camPitch=.09;camDist=18;
+      }
       toast(tr('✉ The last letter flies home · Lanterns rise','✉ 最后一封信已送达，纸灯升空了'));
       checkpoint();drawMinimap();
       return;
@@ -641,7 +654,7 @@
   }
   function simulate(dt,draw) {
     simulationTime+=dt;
-    const t=simulationTime;
+    const t=calm ? 0 : simulationTime;
     if (started && !finished) elapsed += dt;
     if (started) {
       camYaw+=((keys.KeyJ?1:0)-(keys.KeyL?1:0))*dt*2.1;
@@ -720,7 +733,7 @@
     // starfire motes: bob, spin, collect
     for (const mote of motes) {
       if (mote.taken) continue;
-      mote.mesh.rotation.y += dt * 2.4;
+      if(!calm)mote.mesh.rotation.y += dt * 2.4;
       mote.mesh.position.y = mote.base + Math.sin(t * 2.2 + mote.phase) * .25;
       const d = mote.mesh.position.distanceTo(probe);
       if (started && d < 2.1) {
@@ -756,7 +769,7 @@
       if (tw.beam.visible) tw.beam.material.opacity = 0.13 + Math.sin(t * 1.6 + i) * 0.035;
     });
 
-    dusk(player.pos,groundY,t,dt,starCount,litCount,delivered,wet,surface,pace);
+    dusk(player.pos,groundY,t,dt,starCount,litCount,delivered,wet,surface,pace,calm);
     flow(t);
     // ambient life
     water.position.y = Vale.WATER_Y + Math.sin(t * 0.7) * 0.045;

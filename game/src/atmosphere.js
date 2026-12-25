@@ -110,9 +110,9 @@ const Dusk = (() => {
     paper.frustumCulled=caps.frustumCulled=false;
     const crown=halo(courier.root,1.8,0xffe3ab,2.48);
     let last=0,age=10,release=0;
-    return (pos,ground,t,dt,stars,lit,delivered,wet,surface,pace)=>{
+    return (pos,ground,t,dt,stars,lit,delivered,wet,surface,pace,calm)=>{
       wakeClock-=dt;
-      if(wet && wakeClock<=0) {
+      if(!calm && wet && wakeClock<=0) {
         const ring=wake.children[nextRipple];
         ring.userData.age=0;
         ring.position.set(pos.x,surface+.055,pos.z);
@@ -128,7 +128,7 @@ const Dusk = (() => {
         ring.material.opacity=.78*(1-age/.84);
       }
       const cold=Vale.snowAt(pos.x,pos.z);
-      drift.visible=cold>.005;
+      drift.visible=!calm && cold>.005;
       if(drift.visible){
         drift.material.opacity=cold;
         for(let i=0;i<flakes.count;i++){
@@ -144,7 +144,7 @@ const Dusk = (() => {
       crown.material.opacity=.36+.1*Math.sin(2*t);
       paper.visible=caps.visible=delivered;
       if(delivered){
-        release+=dt;
+        release=calm?12:release+dt;
         const n=Math.min(lanternCount,5+Math.floor(release*5));
         paper.count=caps.count=n;
         for(let i=0;i<n;i++){
@@ -173,7 +173,7 @@ const Dusk = (() => {
       if(last!==lit){
         age=0;last=lit;wave.position.set(pos.x,ground+.17,pos.z);
       }
-      age+=dt;wave.visible=age<1.6;
+      age+=dt;wave.visible=!calm && age<1.6;
       wave.scale.setScalar(.5+age*8);
       wave.material.opacity=Math.max(0,.85-age*.54);
     };

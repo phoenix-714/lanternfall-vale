@@ -102,6 +102,20 @@
     #title .go, #restart {font-size:13px;padding:7px 22px}
     #title {overflow:auto;justify-content:safe center;padding:40px 5px 8px}
   }
+  @media(prefers-reduced-motion:reduce){#toast{transition:none}}
+  @media(max-height:540px) {
+    #pause {grid-template-columns:repeat(2,minmax(150px,38vw));padding:12px;align-items:center}
+    #pause h2,#progress,#camera-keys,#resume {grid-column:1 / -1}
+    #pause button {padding:6px 8px;font-size:13px}
+  }
+  @media(max-width:650px){
+    #quest {max-width:185px}
+    #compass {top:100px}
+    #stars {padding:6px}
+    #toast {top:39%;font-size:14px}
+  }
+  button:focus-visible {outline:3px solid #fff1aa;outline-offset:2px}
+  #letters button:focus-visible {outline-color:#7b3d2c}
 </style>
 </head>
 <body class="intro">
@@ -154,6 +168,7 @@
   <button id="home">Return to village</button>
   <button id="photo">Hide HUD · P</button>
   <button id="export">Export save</button>
+  <button id="motion">Effects · Full</button>
   <button id="quality">Graphics · Full</button>
 </div>
 <script>

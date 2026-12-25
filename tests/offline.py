@@ -106,6 +106,8 @@ with sync_playwright() as w:
       key('Escape');key('Escape',false);
       if(document.querySelector('#pause').hidden)throw Error('pause');
       document.querySelector('#quality').click();
+      document.querySelector('#motion').click();
+      if(!document.querySelector('#motion').textContent.includes('Reduced'))throw Error('effects');
       document.querySelector('#home').click();
       framesN(3);
       if(cat.position.z!==105)throw Error('home');
@@ -130,6 +132,7 @@ with sync_playwright() as w:
     assert page.locator('#star-count').inner_text()=='30'
     assert 'restored' in page.locator('#target').text_content()
     assert page.locator('#quality').text_content().endswith('Light')
+    assert page.locator('#motion').text_content().endswith('Reduced')
     print('pause, home, graphics and reload passed')
     assert not errors,errors
     browser.close()
