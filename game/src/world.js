@@ -102,7 +102,7 @@
       const dist = 9 + rand() * 22;
       const x = a[0] + Math.cos(ang) * dist;
       const z = a[1] + Math.sin(ang) * dist;
-      LV.STARFIRE.push({ x, z, y: heightAt(x, z) + 1.6 });
+      LV.STARFIRE.push({ x, z, y: Math.max(LV.WATER_Y, heightAt(x, z)) + 1.6 });
     }
   })();
 
