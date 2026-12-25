@@ -154,6 +154,12 @@ with sync_playwright() as w:
       if(world.getObjectByName('sky').material.uniforms.aurora.value<.97)throw Error('finale');
     }""")
     shot('last')
+    p.evaluate("key('KeyB');key('KeyB',false)")
+    assert '给那个' in p.locator('#letters h2').inner_text()
+    assert '小爪印' in p.locator('#letters p').inner_text()
+    if sides:assert '留了个座位' in p.locator('#letters p').inner_text()
+    p.screenshot(path=out/'reply.jpg',quality=90)
+    p.evaluate("key('Escape');key('Escape',false)")
     assert p.evaluate('cat.position.clone().project(cam).y>-.94'), 'feet clipped'
     p.evaluate('''()=>{
       key('Escape');key('Escape',false);document.querySelector('#home').click();framesN(90);

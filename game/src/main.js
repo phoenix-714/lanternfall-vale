@@ -166,7 +166,7 @@
   function openLetters() {
     setPaused(true);
     pauseMenu.hidden=true;
-    letters.open();
+    letters.open(delivered);
   }
   function closeLetters() {
     letters.close();
@@ -332,6 +332,7 @@
     towers.forEach((o,i)=>{ if(data.lights[i]) ignite(o); });
     finished=litCount===towers.length;
     delivered=finished && data.delivered===true && data.stars.filter(Boolean).length>=12;
+    if(delivered)letters.remember(5);
     if(finished) document.querySelector('.task').textContent=tr('All five towers shine. Explore freely.','五座灯塔已点亮，自由探索吧。');
     motes.forEach((m,i)=>{
       m.taken=data.stars[i];m.mesh.visible=!m.taken;
@@ -513,8 +514,8 @@
     } else if (!delivered) {
       targetEl.textContent=tr('✉ Gather '+(12-starCount)+' more for the Great Tree','✉ 再收集 '+(12-starCount)+' 颗星火前往巨树');
     } else {
-      targetEl.textContent=starCount===30 ? tr('✦ All 30 gathered · Vale restored','✦ 星火集齐，山谷重明') :
-        tr('✉ Letter delivered · Seek the last '+(30-starCount)+' sparks','✉ 已送达 · 还剩 '+(30-starCount)+' 颗星火');
+      targetEl.textContent=starCount===30 ? tr('✦ Vale restored · B Read your reply','✦ 山谷重明 · B 读回信') :
+        tr('✉ Delivered · B Read your reply','✉ 送达 · B 读回信');
     }
   }
 
@@ -535,6 +536,9 @@
     }
     if (finished && !delivered && starCount>=12 && treeDistance()<12) {
       delivered=true;
+      waypoint=null;
+      letters.remember(5);
+      courier.greet();
       if(!calm){
         const face=Math.atan2(player.pos.x-Vale.GREAT_TREE.x,player.pos.z-Vale.GREAT_TREE.z);
         // Choose the nearest free view of the canopy once, leaving orbit controls free.
@@ -554,7 +558,7 @@
         }
         camPitch=-.105;camDist=23;
       }
-      toast(tr('✉ The last letter flies home · Lanterns rise','✉ 最后一封信已送达，纸灯升空了'));
+      toast(tr('✉ A letter for you · B to read','✉ 巨树下有一封给你的信 · B 拆开'));
       checkpoint();drawMinimap();
       return;
     }

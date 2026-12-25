@@ -28,7 +28,25 @@ function createLetters(towers,tr,towerName,gifts,post) {
   const heading=dialog.querySelector('h2');
   const body=dialog.querySelector('p');
   let current=0;
+  function reply(){
+    current=5;
+    heading.textContent=tr('For the one who always carries the letters','给那个总是替大家送信的你');
+    const line=post.found?
+      tr('We unfolded a letter with a tiny paw print. It fits inside your paw now.',
+         '我们拆开了那封按着小爪印的信。现在，你的爪子已经能把它整个盖住了。'):
+      tr('We used to stand you on a stool so you could reach the postbox.',
+         '还记得吗？以前要搬来一张小木凳，你才够得到信箱。');
+    const token=gifts.items[0].found&&gifts.items[1].found?
+      tr('We saved a seat under the pinecone and the berry.','松果和红果子下面，给你留了个座位。'):
+      gifts.items[0].found?tr('Your pinecone casts a little forest on the table.','你的松果在桌上投下一片小森林。'):
+      gifts.items[1].found?tr('The baker tucked a red berry into your roll.','面包师把那颗红果子藏进了你的面包里。'):
+      tr('The bread is warm.','面包还热着。');
+    body.textContent=[line,token,tr('Tonight the last letter is yours. Come home. We left a light in every window.',
+      '今晚，最后一封信寄给你。回家吧，每一扇窗都为你留着灯。')].join(tr(' ',''));
+    for(const b of stamps.children)b.setAttribute('aria-pressed',String(b.value==='5'));
+  }
   function show(i) {
+    if(i===5){reply();return;}
     current=i;
     const note=notes[i];
     heading.textContent=towers[i].lit ? tr(note[0],note[2]) : towerName(towers[i].spot);
@@ -45,7 +63,7 @@ function createLetters(towers,tr,towerName,gifts,post) {
       ' 那叠旧信里有一张橘色的小爪印。原来你还不会写字的时候，就给我们寄过信了。');
     for (const b of stamps.children) b.setAttribute('aria-pressed',String(+b.value===current));
   }
-  function open() {
+  function open(delivered) {
     dialog.hidden=false;
     stamps.replaceChildren();
     dialog.querySelector('h3').textContent=tr('Letters from the vale','山谷来信')+' · '+towers.filter(t=>t.lit).length+' / 5';
@@ -56,6 +74,11 @@ function createLetters(towers,tr,towerName,gifts,post) {
       b.value=i;
       b.onclick=()=>show(i);
       stamps.appendChild(b);
+    }
+    if(delivered){
+      const b=document.createElement('button');
+      b.textContent=tr('✉ For you','✉ 给你的信');
+      b.value=5;b.onclick=reply;stamps.appendChild(b);
     }
     show(current);
     dialog.querySelector('#fold').focus();
