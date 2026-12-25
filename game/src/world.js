@@ -218,6 +218,12 @@ const Vale = (() => {
         const ember=THREE.MathUtils.smoothstep(48-Math.hypot(x-122,z-66),0,44);
         if(ember>0)tmp.lerp(new THREE.Color(0xc78b4f),ember*.69);
       }
+      const bank=Brook.distance(x,z);
+      if(bank>-2&&bank<3.7)tmp.lerp(new THREE.Color(0xd2b781),.69*(1-THREE.MathUtils.smoothstep(Math.abs(bank),.45,3.7)));
+      if(h>2.2&&h<18&&bank>6){
+        const patches=THREE.MathUtils.smoothstep(fbm(x*.11+10,z*.13),.33,.69);
+        tmp.lerp(new THREE.Color(0x8bb576),patches*.26*(1-snowAt(x,z)));
+      }
       const shade = 0.92 + hash2(Math.round(x), Math.round(z)) * 0.16;
       colors[i * 3] = tmp.r * shade; colors[i * 3 + 1] = tmp.g * shade; colors[i * 3 + 2] = tmp.b * shade;
     }
@@ -229,8 +235,8 @@ const Vale = (() => {
     scene.add(ground);
 
     const water = new THREE.Mesh(
-      new THREE.CircleGeometry(SIZE * 0.86, 48),
-      new THREE.MeshPhongMaterial({ color: 0x437da1, transparent: true, opacity: 0.82, shininess: 140, specular: 0xff9a55 }),
+      new THREE.CircleGeometry(SIZE * 1.55, 80),
+      new THREE.MeshPhongMaterial({ color: 0x5189a7, transparent: true, opacity: 0.82, shininess: 140, specular: 0xff9a55 }),
     );
     water.rotation.x = -Math.PI / 2;
     water.position.y = WATER_Y;

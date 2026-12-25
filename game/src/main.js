@@ -28,7 +28,7 @@
   renderer.toneMappingExposure = 1.38;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xc2acbf, 65, 395);
+  scene.fog = new THREE.Fog(0xc2acbf, 43, 325);
   const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 2000);
 
   // dusk lighting: violet sky bounce, low warm sun
@@ -838,7 +838,7 @@
     if(overlook(player.pos,t,low)&&started&&!shot){
       toast(tr('Wind Post · '+litCount+' of 5 lights mirrored','风信台 · 石柱映出了 '+litCount+' 座塔的灯光'));
     }
-    flow(t);
+    flow(t,player.pos,low);
     // ambient life
     water.position.y = Vale.WATER_Y + Math.sin(t * 0.7) * 0.045;
     fireflies.material.opacity = 0.6 + Math.sin(t * 1.9) * 0.28;
