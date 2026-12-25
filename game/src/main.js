@@ -810,7 +810,7 @@
     });
 
     flight(finished && !delivered && starCount>=12,t,player.pos);
-    dusk(player.pos,groundY,t,dt,starCount,litCount,delivered,wet,surface,pace,calm);
+    dusk(player.pos,groundY,t,dt,starCount,litCount,delivered,wet,surface,pace,calm,low);
     flow(t);
     // ambient life
     water.position.y = Vale.WATER_Y + Math.sin(t * 0.7) * 0.045;

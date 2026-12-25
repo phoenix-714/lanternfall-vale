@@ -55,6 +55,7 @@ const Dusk = (() => {
 
   function build(scene, courier, towers, motes, tree) {
     horizon(scene);
+    const bloom=makeBloom(scene,towers,soft);
     const cottages=scene.children.filter(o=>o.name==='cottage');
     const dark=new THREE.Color(0x61597b), warm=new THREE.Color(0xffc060);
     const hearths=cottages.map((house,i)=>{
@@ -117,7 +118,8 @@ const Dusk = (() => {
     paper.frustumCulled=caps.frustumCulled=false;
     const crown=halo(courier.root,1.8,0xffe3ab,2.48);
     let last=0,age=10,release=0;
-    return (pos,ground,t,dt,stars,lit,delivered,wet,surface,pace,calm)=>{
+    return (pos,ground,t,dt,stars,lit,delivered,wet,surface,pace,calm,low)=>{
+      bloom(pos,dt,t,calm,low);
       wakeClock-=dt;
       if(!calm && wet && wakeClock<=0) {
         const ring=wake.children[nextRipple];

@@ -84,6 +84,11 @@ with sync_playwright() as w:
     for stop in ([62,68,105,111,219] if sides else [18,36,44,76,132,170,220]):
         p.evaluate('n=>goTo(n)',stop)
         shot('path'+str(stop))
+        if stop==44:
+            assert p.evaluate("world.getObjectByName('bloom-0').count") in range(1,200)
+            p.evaluate("framesN(40)")
+            assert p.evaluate("world.getObjectByName('bloom-0').count===470&&world.getObjectByName('bloom-1').count===0")
+            shot('garden')
     assert p.evaluate("raised")>1.98
     assert p.locator('#towers .lit').count()==5
     if sides:
