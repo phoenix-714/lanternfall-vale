@@ -62,3 +62,4 @@ the latest checkpoint in this browser. Collecting, lighting, pausing and
 leaving the page save progress where localStorage is available. Moving the
 folder or changing browsers may give you a fresh save. New Journey requires
 a second click to replace the current save. Screenshot presets never save.
+Optional epilogue: after five lights and at least 12 stars, press E beneath the Great Tree to release the floating letters.

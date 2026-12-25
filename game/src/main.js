@@ -49,7 +49,7 @@
   player.pos.y = Vale.heightAt(player.pos.x, player.pos.z);
   let camYaw = 0.35, camPitch = 0.19, camDist = 13.5;
   let started = false, litCount = 0, starCount = 0, finished = false;
-  let elapsed = 0;
+  let elapsed = 0, delivered = false;
 
   const keys = {};
   addEventListener('keydown', e => {
@@ -105,7 +105,7 @@
     try {
       localStorage.setItem(saveKey, JSON.stringify({
         lights:towers.map(t=>t.lit), stars:motes.map(m=>m.taken),
-        x:player.pos.x, z:player.pos.z, yaw:camYaw, elapsed, low
+        x:player.pos.x, z:player.pos.z, yaw:camYaw, elapsed, low, delivered
       }));
     } catch {
       canSave=false;
@@ -138,6 +138,7 @@
     player.heading=camYaw+Math.PI;
     towers.forEach((o,i)=>{ if(data.lights[i]) ignite(o); });
     finished=litCount===towers.length;
+    delivered=finished && data.delivered===true && data.stars.filter(Boolean).length>=12;
     if(finished) document.querySelector('.task').textContent='All five towers shine. Explore freely.';
     motes.forEach((m,i)=>{
       m.taken=data.stars[i];m.mesh.visible=!m.taken;
@@ -213,15 +214,26 @@
   const compass = document.getElementById('compass');
   const directions = ['N','NE','E','SE','S','SW','W','NW'];
   const route = Vale.ROUTE_ORDER.slice(1).map(i => towers[i]);
+  const treeDistance=()=>Math.hypot(player.pos.x-Vale.GREAT_TREE.x,player.pos.z-Vale.GREAT_TREE.z);
+  function destination() {
+    const next=route.find(o=>!o.lit);
+    if(next) return next.spot;
+    if(!delivered && starCount>=12) return Vale.GREAT_TREE;
+    return null;
+  }
   function updateGuide() {
-    const next = route.find(o => !o.lit);
+    const next=destination();
     compass.textContent = '◇ ' + directions[(Math.round(-camYaw * 4/Math.PI)%8+8)%8];
     if (next) {
-      const dist = Math.round(Math.hypot(next.spot.x-player.pos.x,next.spot.z-player.pos.z));
-      targetEl.textContent = '◇ ' + next.spot.name + ' · ' + dist + ' m';
+      const dx=next.x-player.pos.x, dz=next.z-player.pos.z;
+      const turn=Math.atan2(dx,-dz)+camYaw;
+      const arrow='↑↗→↘↓↙←↖'[(Math.round(turn*4/Math.PI)%8+8)%8];
+      targetEl.textContent=arrow+' '+(next.name || 'Great Tree · final letter')+' · '+Math.round(Math.hypot(dx,dz))+' m';
+    } else if (!delivered) {
+      targetEl.textContent='✉ Gather '+(12-starCount)+' more for the Great Tree';
     } else {
-      targetEl.textContent = starCount === motes.length ? '✦ All 30 gathered · Vale restored' :
-        '✦ Five lights rekindled · Find the remaining stars';
+      targetEl.textContent=starCount===30 ? '✦ All 30 gathered · Vale restored' :
+        '✉ Letter delivered · Seek the last '+(30-starCount)+' sparks';
     }
   }
 
@@ -235,6 +247,12 @@
   }
 
   function tryLightTower() {
+    if (finished && !delivered && starCount>=12 && treeDistance()<12) {
+      delivered=true;
+      toast('✉ The last letter flies home · Lanterns rise');
+      checkpoint();drawMinimap();
+      return;
+    }
     const t=nearestUnlitTower();
     if (!t || finished) return;
     ignite(t);
@@ -296,10 +314,10 @@
       mapCtx.beginPath(); mapCtx.arc(px(t.spot.x), pz(t.spot.z), 4.4, 0, 7); mapCtx.fill();
       mapCtx.strokeStyle = 'rgba(20,16,48,0.8)'; mapCtx.lineWidth = 1.2; mapCtx.stroke();
     });
-    const next = route.find(o => !o.lit);
+    const next = destination();
     if (next) {
       mapCtx.strokeStyle = '#fff4bc';
-      mapCtx.beginPath(); mapCtx.arc(px(next.spot.x),pz(next.spot.z),7,0,7); mapCtx.stroke();
+      mapCtx.beginPath(); mapCtx.arc(px(next.x),pz(next.z),7,0,7); mapCtx.stroke();
     }
     for (const m of motes) {
       const p = m.mesh.position;
@@ -458,12 +476,17 @@
     courier.lanternLight.intensity *= 1 + starCount / 10;
 
     // tower prompt + beam shimmer
-    promptEl.style.display = started && nearestUnlitTower() ? 'block' : 'none';
+    const nearbyTower=nearestUnlitTower();
+    const atTree=treeDistance()<12 && !delivered;
+    promptEl.style.display = started && (nearbyTower || atTree) ? 'block' : 'none';
+    if (nearbyTower) promptEl.textContent='E · Light '+nearbyTower.spot.name;
+    else if(atTree) promptEl.textContent=finished && starCount>=12 ?
+      'E · Deliver the final letter' : 'Final letter · 5 lights + 12 starfire';
     towers.forEach((tw, i) => {
       if (tw.beam.visible) tw.beam.material.opacity = 0.13 + Math.sin(t * 1.6 + i) * 0.035;
     });
 
-    dusk(player.pos,groundY,t,dt,starCount,litCount);
+    dusk(player.pos,groundY,t,dt,starCount,litCount,delivered);
     // ambient life
     water.position.y = Vale.WATER_Y + Math.sin(t * 0.7) * 0.045;
     fireflies.material.opacity = 0.6 + Math.sin(t * 1.9) * 0.28;

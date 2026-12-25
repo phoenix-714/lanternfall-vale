@@ -58,6 +58,8 @@ with sync_playwright() as w:
     assert not errors, errors
     print(page.evaluate(Path("tests/journey.js").read_text()),flush=True)
     assert not errors,errors
+    if os.getenv('FINALE'):
+        page.screenshot(path=os.environ['FINALE'],timeout=120000)
     page.evaluate("""() => {
       key('Escape');key('Escape',false);
       if(document.querySelector('#pause').hidden)throw Error('pause');
@@ -71,6 +73,7 @@ with sync_playwright() as w:
     page.locator('.go').evaluate('(el)=>el.click()')
     assert page.locator('#towers .lit').count()==5
     assert page.locator('#star-count').inner_text()=='30'
+    assert 'restored' in page.locator('#target').text_content()
     assert page.locator('#quality').text_content().endswith('Light')
     print('pause, home, graphics and reload passed')
     assert not errors,errors

@@ -52,6 +52,11 @@
     if(m.visible)throw Error('missed star '+[m.position.x,m.position.z]);
   }
   if(document.querySelector('#star-count').textContent!=='30')throw Error('collection');
+  walk(Vale.GREAT_TREE.x,Vale.GREAT_TREE.z,9);
+  if(!document.querySelector('#prompt').textContent.includes('Deliver'))throw Error('letter prompt');
+  key('KeyE');key('KeyE',false);framesN(210);
+  if(!document.querySelector('#target').textContent.includes('restored'))throw Error('delivery');
+  if(!world.children.some(o=>o.isInstancedMesh && o.visible && o.count===48))throw Error('lanterns');
   renderer.render=drawFrame;tick();
   return document.querySelector('#target').textContent;
 }

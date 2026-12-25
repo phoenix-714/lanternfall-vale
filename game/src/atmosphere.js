@@ -78,8 +78,38 @@ const Dusk = (() => {
     const wave=new THREE.Mesh(new THREE.RingGeometry(.93,1,64),
       new THREE.MeshBasicMaterial({transparent:true,color:0xffda81,depthWrite:false,side:THREE.DoubleSide}));
     wave.rotation.x=-Math.PI/2; scene.add(wave);
-    let last=0,age=10;
-    return (pos,ground,t,dt,stars,lit)=>{
+    // The courier's last delivery releases paper lanterns from the tree.
+    const lanternCount=48;
+    const paper=new THREE.InstancedMesh(new THREE.CylinderGeometry(.32,.26,.76,6),
+      new THREE.MeshBasicMaterial({color:0xffdf9c}),lanternCount);
+    const caps=new THREE.InstancedMesh(new THREE.CylinderGeometry(.35,.29,.15,6),
+      new THREE.MeshBasicMaterial({color:0xd56e4c}),lanternCount);
+    scene.add(paper,caps);
+    paper.frustumCulled=caps.frustumCulled=false;
+    const crown=halo(courier.root,1.8,0xffe3ab,2.48);
+    let last=0,age=10,release=0;
+    return (pos,ground,t,dt,stars,lit,delivered)=>{
+      crown.visible=stars===30;
+      crown.material.opacity=.36+.1*Math.sin(2*t);
+      paper.visible=caps.visible=delivered;
+      if(delivered){
+        release+=dt;
+        const n=Math.min(lanternCount,5+Math.floor(release*5));
+        paper.count=caps.count=n;
+        for(let i=0;i<n;i++){
+          const f=((release+i*3.71)%26)/26;
+          const a=i*2.4+f*1.8;
+          const r=7+(i%5)+f*12;
+          const x=tree.position.x+Math.cos(a)*r;
+          const z=tree.position.z+Math.sin(a)*r;
+          const y=tree.position.y+2+f*43;
+          const scale=Math.min(1,15*f,10*(1-f));
+          m.makeScale(scale,scale,scale).setPosition(x,y,z);
+          paper.setMatrixAt(i,m);
+          m.setPosition(x,y+.36*scale,z);caps.setMatrixAt(i,m);
+        }
+        paper.instanceMatrix.needsUpdate=caps.instanceMatrix.needsUpdate=true;
+      }
       shadow.position.set(pos.x,ground+.085,pos.z);
       shadow.material.opacity=.63/(1+Math.max(0,pos.y-ground));
       lantern.scale.setScalar(1.25+stars*.062+.08*Math.sin(5*t));
