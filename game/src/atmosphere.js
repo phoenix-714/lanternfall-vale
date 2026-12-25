@@ -193,5 +193,5 @@ const Dusk = (() => {
       wave.material.opacity=Math.max(0,.85-age*.54);
     };
   }
-  return {build};
+  return {build,soft};
 })();

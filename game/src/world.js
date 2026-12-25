@@ -155,6 +155,11 @@ const Vale = (() => {
           float alignSun=max(dot(dir,sunDir),0.);
           col+=vec3(.57,.33,.16)*pow(alignSun,15.)*(1.-.72*night);
           col=mix(col,vec3(1.,.97,.82),smoothstep(.9978,.9983,alignSun));
+          // A pearl moon opposite the setting sun.
+          vec3 moonDir=normalize(vec3(.64,.29,-.69));
+          float moon=max(dot(dir,moonDir),0.);
+          col+=vec3(.23,.34,.53)*pow(moon,48.)*night;
+          col=mix(col,vec3(1.,.94,.8),smoothstep(.9986,.99895,moon)*night);
           if(t>.035){
             vec2 p=dir.xz/(t+.08)*vec2(1.25,2.6)+vec2(time*.012,0.);
             float haze=.62*wisps(p)+.28*wisps(2.3*p)+.10*wisps(5.*p);

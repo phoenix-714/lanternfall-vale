@@ -62,6 +62,10 @@
   plantGardens(scene);
   const gifts=makeKeepsakes(scene,tree,tr);
   const fireflies = Vale.buildFireflies(scene);
+  fireflies.material.map=Dusk.soft;
+  fireflies.material.size=1.12;
+  const turf=scene.getObjectByName('meadow').material;
+  const moonTint=new THREE.Color(0xaac0e5),dayTint=new THREE.Color(0xffffff);
 
   const courier = buildCourier();
   scene.add(courier.root);
@@ -722,7 +726,7 @@
   }
 
   const focus = new THREE.Vector3(), probe = new THREE.Vector3();
-  let boom = camDist;
+  let boom = camDist, skyline=0;
   // Static obstacles are indexed once. Query a small neighborhood while walking.
   const cells=new Map(), stride=100;
   const bucket=n=>Math.floor(n/12);
@@ -927,6 +931,22 @@
       const horizon=camera.position.y-boom*Math.cos(orbitPitch)*Math.tan(camPitch);
       focus.y+=(horizon-focus.y)*freeAim;
     }
+    // Raise the gaze only in the default orbit and only for a tower ahead.
+    let framingGoal=0;
+    if(started&&!shot&&!calm&&camPitch===.19&&camDist===13.5&&boom>11){
+      for(const tower of towers){
+        if(tower.lit)continue;
+        const x=player.pos.x-tower.spot.x,z=player.pos.z-tower.spot.z;
+        const range=Math.hypot(x,z);
+        if(range>54||range<8)continue;
+        const align=(x*Math.sin(camYaw)+z*Math.cos(camYaw))/range;
+        const window=THREE.MathUtils.smoothstep(align,.63,.95)*
+          THREE.MathUtils.smoothstep(range,8,19)*(1-THREE.MathUtils.smoothstep(range,32,54));
+        framingGoal=Math.max(framingGoal,window*3.45);
+      }
+    }
+    skyline=calm||camPitch!==.19||camDist!==13.5?0:skyline+(framingGoal-skyline)*(1-Math.exp(-dt*4));
+    focus.y+=skyline*(1-lift);
     camera.lookAt(focus);
 
     mapTick += dt;
@@ -943,8 +963,9 @@
       }
     }
     const night=updateSky(camera,t,dt,litCount,delivered,!!shot);
-    sun.intensity=1.7-.76*night;
-    fill.intensity=.5+.29*night;
+    turf.color.copy(dayTint).lerp(moonTint,night*.62);
+    sun.intensity=1.7-.84*night;
+    fill.intensity=.5+.48*night;
     scene.fog.color.copy(peachFog).lerp(violetFog,night);
     if(draw) renderer.render(scene, camera);
     titlePainted=true;
