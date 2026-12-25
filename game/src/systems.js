@@ -202,7 +202,7 @@
   function worldToMap(x, z, size) {
     return [(x + 200) / 400 * size, (z + 200) / 400 * size];
   }
-  LV.drawAtlas = function (canvas, state, lang, destination) {
+  LV.drawAtlas = function (canvas, state, lang, destination, goal) {
     const ctx = canvas.getContext("2d");
     const S = canvas.width;
     ctx.fillStyle = "#e8d9b0"; ctx.fillRect(0, 0, S, S);
@@ -232,16 +232,31 @@
       if (z === 78) ctx.moveTo(mx, my); else ctx.lineTo(mx, my);
     }
     ctx.stroke();
-    // Courier route.
-    ctx.strokeStyle = "rgba(160,90,40,.75)"; ctx.lineWidth = 2.5;
-    ctx.setLineDash([7, 6]);
-    ctx.beginPath();
-    const route = [LV.SPAWN, LV.VILLAGE, LV.TREE, LV.BEACONS[1], LV.BEACONS[2]];
-    route.forEach((p, i) => {
-      const [mx, my] = worldToMap(p.x, p.z, S);
-      if (i === 0) ctx.moveTo(mx, my); else ctx.lineTo(mx, my);
-    });
-    ctx.stroke(); ctx.setLineDash([]);
+    // Trace the real village footprints instead of a fixed line through
+    // buildings and unrelated beacons. The shaded rim cannot be entered.
+    const k = S / 400, edge = (200 - LV.WALK_LIMIT) * k;
+    ctx.fillStyle = "rgba(94,64,42,.23)";
+    ctx.beginPath(); ctx.rect(0,0,S,S); ctx.rect(edge,edge,S-2*edge,S-2*edge);
+    ctx.fill("evenodd");
+    ctx.strokeStyle = "#97643e"; ctx.lineWidth = 1.8;
+    ctx.setLineDash([7,5]); ctx.strokeRect(edge,edge,S-2*edge,S-2*edge);
+    ctx.setLineDash([]);
+    for (const {x,z,c,s,hx,hz} of LV.cottages) {
+      const [mx,my] = worldToMap(x,z,S);
+      ctx.save();
+      ctx.translate(mx,my); ctx.rotate(-Math.atan2(s,c));
+      ctx.fillStyle = "#995e43";
+      ctx.fillRect(-hx*k,-hz*k,2*hx*k,2*hz*k);
+      ctx.fillStyle = "#d99265";
+      ctx.fillRect(-hx*k,0,2*hx*k,hz*k);
+      ctx.restore();
+    }
+    // Outline the compass objective without hiding its completion colour.
+    if (goal && !destination) {
+      const [gx,gy] = worldToMap(goal.x,goal.z,S);
+      ctx.strokeStyle = "#ad3426"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(gx,gy,16,0,7); ctx.stroke();
+    }
     // Landmarks.
     ctx.font = "600 19px sans-serif"; ctx.textAlign = "center";
     const mark = (p, label, color, r) => {
@@ -250,7 +265,10 @@
       ctx.beginPath(); ctx.arc(mx, my, r || 8, 0, 7); ctx.fill();
       ctx.strokeStyle = "#6b4a22"; ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = "#4a3418";
-      ctx.fillText(label, mx, my - 14);
+      const y = my - (p === LV.VILLAGE ? 55 : 22);
+      ctx.lineWidth = 5; ctx.strokeStyle = "#e8d9b0"; ctx.lineJoin = "round";
+      ctx.strokeText(label, mx, y);
+      ctx.fillText(label, mx, y);
     };
     LV.BEACONS.forEach((b, i) => mark(b, lang === "zh" ? b.zh : b.en,
       state.lit[i] ? "#ffb84d" : "#9a958c", 10));

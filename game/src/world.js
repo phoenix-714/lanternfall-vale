@@ -17,6 +17,8 @@
   LV.rng = mulberry(20261224);
 
   // ---------- Layout ----------
+  LV.WALK_LIMIT = 178;
+  LV.clampAxis = n => Math.max(-LV.WALK_LIMIT, Math.min(LV.WALK_LIMIT, n));
   LV.SPAWN = { x: 0, z: 84 };
   LV.BEACONS = [
     { id: "west", x: -98, z: 34, color: 0xffb84d, style: "flag",
@@ -327,6 +329,13 @@
       p.x=x+c*u+s*v;
       p.z=z-s*u+c*v;
     }
+  };
+  // The atlas shows a margin of mountains beyond the playable square.
+  // Use the same wall projection as movement, even for rotated cottages.
+  LV.atlasPin = function (x,z) {
+    const p = {x:LV.clampAxis(x), z:LV.clampAxis(z)};
+    LV.slidePastCottages(p);
+    return p;
   };
   function buildVillage() {
     LV.cottages.length=0;

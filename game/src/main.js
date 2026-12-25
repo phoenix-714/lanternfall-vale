@@ -371,6 +371,18 @@
   }
 
   // ---------- Overlays and menus ----------
+  function refreshAtlas() {
+    const goal=currentTarget(), zh=state.lang==="zh";
+    LV.drawAtlas($("atlas"), state, state.lang, destination, goal);
+    let note=zh?"点地图标记目的地":"Tap the map to mark a spot";
+    if (goal) {
+      const name=destination ? (zh?"自选标记":"Custom pin")
+        : goal[state.lang] || (zh?"最近的星火":"Nearest spark");
+      const dist=Math.round(Math.hypot(goal.x-player.pos.x,goal.z-player.pos.z));
+      note=name+" · "+dist+" m\n"+note;
+    }
+    $("atlasNote").textContent=note;
+  }
   function toggleAtlas(force) {
     const el = $("atlasOverlay");
     const show = force !== undefined ? force : el.style.display !== "flex";
@@ -379,7 +391,7 @@
     paused = show;
     if (show) {
       state.pos = { x: player.pos.x, z: player.pos.z };
-      LV.drawAtlas($("atlas"), state, state.lang, destination);
+      refreshAtlas();
     }
   }
   function togglePause(force) {
@@ -407,15 +419,15 @@
   $("btnAtlasClose").addEventListener("click", () => toggleAtlas(false));
   $("btnAtlasMain").addEventListener("click", () => {
     destination = null;
-    LV.drawAtlas($("atlas"), state, state.lang, destination);
+    refreshAtlas();
   });
   $("atlas").addEventListener("click", (e) => {
     const r = e.target.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width * 400 - 200;
     const z = (e.clientY - r.top) / r.height * 400 - 200;
-    destination = { x, z };
+    destination = LV.atlasPin(x, z);
     state.pos = { x: player.pos.x, z: player.pos.z };
-    LV.drawAtlas($("atlas"), state, state.lang, destination);
+    refreshAtlas();
   });
   $("btnResume").addEventListener("click", () => togglePause(false));
   $("btnHome").addEventListener("click", () => {
@@ -522,8 +534,8 @@
         const nz = player.pos.z + Math.cos(player.heading) * speed * dt / steps;
         const nh = LV.groundAt(nx, nz);
         if (nh - player.pos.y < 2.6 || !player.grounded) {
-          player.pos.x = THREE.MathUtils.clamp(nx, -178, 178);
-          player.pos.z = THREE.MathUtils.clamp(nz, -178, 178);
+          player.pos.x = LV.clampAxis(nx);
+          player.pos.z = LV.clampAxis(nz);
           LV.slidePastCottages(player.pos);
         }
       }
