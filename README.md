@@ -8,7 +8,7 @@ from its own static files. At dusk in a valley of five dark lighthouses, you
 are a small orange-cat courier with a red scarf and a starfire lantern. Follow
 the glowing route across the island — village, great tree, pine forests, a
 river, a snow-capped north — gather scattered starfire, and light all five
-lighthouses before full dark.
+lighthouses as dusk settles.
 
 ## Play
 
@@ -64,4 +64,27 @@ folder or changing browsers may give you a fresh save. New Journey requires
 a second click to replace the current save. Screenshot presets never save.
 Optional epilogue: after five lights and at least 12 stars, press E beneath the Great Tree to release the floating letters.
 M opens the map. Pick one of seven landmarks or Follow quest to clear a custom destination.
-P toggles the HUD. tests/live.py exercises normal animation and browser input. The playtest directory holds R12 captures, separate from the three original screenshots.
+P toggles the HUD. tests/live.py exercises normal animation and browser input. The playtest directory holds development captures, separate from the three original screenshots.
+
+
+## Development checks
+
+The original screenshots stay in `screenshots/`; new captures live under
+`playtest/`. See `试玩说明.txt` for controls in Chinese. Press B to read letters,
+R to recenter, I/J/K/L for keyboard orbit and Esc to configure motion or
+export progress. Import a portable JSON save from the title screen.
+
+With Node 22.18+, Python Playwright and the CHROME environment variable set
+to a Chromium executable, test a local archive from the repository root:
+
+```sh
+git archive -o ../Lanternfall-playtest.zip HEAD
+python tests/verify_archive.py ../Lanternfall-playtest.zip
+```
+
+The check validates the archive against the clean checkout, extracts to a
+temporary Unicode path, builds a local dossier, tests terrain and route
+clearance, and opens the offline page in Chromium. The long journey uses
+controlled inputs with drawing skipped between key frames. The short live
+test runs the normal animation loop with real browser mouse and key events.
+No publishing steps are included.
