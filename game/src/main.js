@@ -491,26 +491,52 @@
     note.textContent=tr('Mint trails · Optional walks','青色支路 · 可自由探索');
     note.style.color='#9ce1d7';
     places.append(note);
+    if(finished&&starCount<motes.length){
+      button(tr('✦ Nearest starfire','✦ 寻找最近的星火'),()=>{waypoint=nearestSpark();});
+    }
     button(tr('Follow quest','跟随任务'),()=>{waypoint=null;});
     button(tr('Close · M / Esc','关闭 · M / Esc'),()=>{});
     (places.querySelector('.selected')||places.querySelector('button')).focus();
   }
+  function nearestSpark(){
+    let best=null,range=Infinity;
+    for(const m of motes){
+      if(m.taken)continue;
+      const d=Math.hypot(m.mesh.position.x-player.pos.x,m.mesh.position.z-player.pos.z);
+      if(d<range){best=m.mesh.position;range=d;}
+    }
+    return best;
+  }
   function destination() {
+    const tracked=waypoint&&motes.find(m=>m.mesh.position===waypoint);
+    if(tracked){
+      if(!tracked.taken)return waypoint;
+      waypoint=null;
+    }
     if(waypoint && Math.hypot(player.pos.x-waypoint.x,player.pos.z-waypoint.z)<(waypoint===post.center||gifts.items.some(o=>o.center===waypoint)?4:9)) waypoint=null;
     if(waypoint) return waypoint;
     const next=route.find(o=>!o.lit);
     if(next) return next.spot;
-    if(!delivered && starCount>=12) return Vale.GREAT_TREE;
+    if(!delivered)return starCount>=12?Vale.GREAT_TREE:nearestSpark();
     return null;
   }
   function updateGuide() {
     const next=destination();
+    const task=document.querySelector('#quest .task');
+    const hint=delivered?tr('Your letter is in the mailbag.','写给你的信已放进邮包。'):
+      finished?(starCount>=12?tr('Follow the paper birds home.','跟随纸鸟回到巨树。'):tr('Gather 12 sparks to deliver the letter.','带上 12 颗星火，送出最后一封信。')):
+      litCount?tr('B · Read letters　 M · Explore','B 读信　 M 探索支路'):
+      tr('Approach the tower and press E.','靠近塔身，按 E 点灯。');
+    if(task.textContent!==hint)task.textContent=hint;
     compass.textContent = '◇ ' + directions()[(Math.round(-camYaw * 4/Math.PI)%8+8)%8];
     if (next) {
       const dx=next.x-player.pos.x, dz=next.z-player.pos.z;
       const turn=Math.atan2(dx,-dz)+camYaw;
       const arrow='↑↗→↘↓↙←↖'[(Math.round(turn*4/Math.PI)%8+8)%8];
-      targetEl.textContent=arrow+' '+(waypoint || next.name ? label(next) : tr('Great Tree · final letter','巨树 · 最后一封信'))+' · '+Math.round(Math.hypot(dx,dz))+tr(' m',' 米');
+      const spark=motes.some(m=>m.mesh.position===next);
+      const name=spark?tr('Starfire','星火')+(starCount<12?' '+starCount+'/12':''):
+        waypoint||next.name?label(next):tr('Great Tree · final letter','巨树 · 最后一封信');
+      targetEl.textContent=arrow+' '+name+' · '+Math.round(Math.hypot(dx,dz))+tr(' m',' 米');
     } else if (!delivered) {
       targetEl.textContent=tr('✉ Gather '+(12-starCount)+' more for the Great Tree','✉ 再收集 '+(12-starCount)+' 颗星火前往巨树');
     } else {

@@ -66,7 +66,7 @@ function createLetters(towers,tr,towerName,gifts,post) {
   function open(delivered) {
     dialog.hidden=false;
     stamps.replaceChildren();
-    dialog.querySelector('h3').textContent=tr('Letters from the vale','山谷来信')+' · '+towers.filter(t=>t.lit).length+' / 5';
+    dialog.querySelector('h3').textContent=tr('Letters · Beacons lit','来信 · 已点亮灯塔')+' · '+towers.filter(t=>t.lit).length+' / 5';
     dialog.querySelector('#fold').textContent=tr('Fold away · Esc','收好信件 · Esc');
     for(const i of Vale.ROUTE_ORDER.slice(1)){
       const b=document.createElement('button');

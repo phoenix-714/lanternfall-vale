@@ -84,6 +84,15 @@ with sync_playwright() as w:
     triangles=p.evaluate("measure()")
     print("triangles",triangles,flush=True)
     assert triangles[0]==triangles[2] and triangles[1]<triangles[0]*.7
+    if os.getenv("LIGHT"):
+        p.evaluate("""()=>{
+            key('Escape');key('Escape',false);
+            document.querySelector('#quality').click();
+            document.querySelector('#resume').click();
+            framesN(5);
+        }""")
+        assert p.locator('#quality').text_content().endswith('轻量')
+        shot('light')
     sides=os.getenv("SIDES")
     shelf=os.getenv("SHELF")
     if sides:
