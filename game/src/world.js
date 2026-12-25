@@ -380,12 +380,20 @@ const Vale = (() => {
     const mat = new THREE.MeshBasicMaterial({ color: 0xffe08a });
     for (let i = 0; i < 30; i++) {
       const p = pts[Math.floor((i / 30) * (pts.length - 1))];
-      const x = p.x + (hash2(i, 51) - 0.5) * 26;
-      const z = p.z + (hash2(i, 52) - 0.5) * 26;
+      // Place every third spark directly on the trail. Keep the rest discoverable.
+      let x, z;
+      for (let j = 0; j < 80; j++) {
+        const spread = j ? 25 : i % 3 ? 22 : 0;
+        x = p.x + (hash2(i + j*31, 51) - .5) * spread;
+        z = p.z + (hash2(i + j*31, 52) - .5) * spread;
+        if (heightAt(x,z) < WATER_Y+.3) continue;
+        if (solids.some(o => Math.hypot(x-o.x,z-o.z) < (o.radius || Math.hypot(o.w,o.d))+1.5)) continue;
+        if (motes.every(o => Math.hypot(x-o.mesh.position.x,z-o.mesh.position.z)>3)) break;
+      }
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(x, heightAt(x, z) + 1.5, z);
       scene.add(mesh);
-      motes.push({ mesh, taken: false, phase: hash2(i, 53) * Math.PI * 2 });
+      motes.push({ mesh, base: mesh.position.y, taken: false, phase: hash2(i, 53) * Math.PI * 2 });
     }
     return motes;
   }

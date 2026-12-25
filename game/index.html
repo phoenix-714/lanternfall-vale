@@ -39,6 +39,21 @@
   #title .go { font-size: 16px; letter-spacing: .3em; border: 1px solid rgba(255,196,110,.8); border-radius: 999px;
                padding: 11px 30px 11px 34px; background: rgba(24,20,52,.55); }
   #title .keys { margin-top: 22px; font-size: 13.5px; opacity: .9; text-shadow: 0 1px 6px #000; }
+  #target {color:#ffe3ae; margin-top:6px; font-size:14px}
+  #toast {font-size:clamp(16px,2vw,26px); top:34%; max-width:65vw; background:#171432b8; border-radius:16px; padding:10px 16px}
+  #compass {background:#17143299; padding:6px 12px; border-radius:20px; letter-spacing:.16em}
+  @media(max-width:950px), (max-height:610px) {
+    #quest {max-width:210px; padding:8px; left:8px; top:8px}
+    #quest h1 {font-size:15px}
+    #quest .sub, #hint, #quest .task {display:none}
+    #minimap {width:125px;height:125px}
+    #minimap-wrap {right:8px;bottom:8px}
+    #minimap-wrap .cap {font-size:9px}
+    #stars {right:8px; top:8px;font-size:13px}
+    #title h1 {font-size:6vw}
+    #title {text-align:center}
+    #prompt {font-size:14px;max-width:35vw}
+  }
 </style>
 </head>
 <body>
@@ -47,8 +62,8 @@
 <div class="hud" id="quest">
   <h1>LANTERNFALL VALE</h1>
   <div class="sub">dusk settles over the valley of five towers</div>
-  <div class="task">✦ Quest — carry the starfire and <b>light the five lighthouses</b> before full dark.</div>
-  <div id="towers"><span>♜</span><span>♜</span><span>♜</span><span>♜</span><span>♜</span></div>
+  <div class="task">✦ Quest — carry the starfire and <b>light the five lighthouses</b> at dusk.</div>
+  <div id="target"></div><div id="towers"><span>♜</span><span>♜</span><span>♜</span><span>♜</span><span>♜</span></div>
 </div>
 <div class="hud" id="compass">W&nbsp;&nbsp;·&nbsp;&nbsp;N&nbsp;&nbsp;·&nbsp;&nbsp;E</div>
 <div class="hud" id="stars">✦ starfire <span class="n" id="star-count">0</span> / 30</div>
@@ -56,7 +71,7 @@
 <div class="hud" id="hint"><b>WASD</b> walk · <b>Shift</b> sprint · <b>Space</b> jump<br>
 <b>Drag mouse</b> look · <b>Wheel</b> zoom · <b>E</b> light tower</div>
 <div class="hud" id="prompt">Press <b>E</b> to light the lighthouse</div>
-<div class="hud" id="toast"></div>
+<div class="hud" id="toast" role="status"></div>
 
 <div id="title">
   <h1>Lanternfall Vale</h1>

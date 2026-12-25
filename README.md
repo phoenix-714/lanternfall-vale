@@ -48,3 +48,11 @@ quest, minimap, and HUD are original code in `game/src/`.
 MIT — see `LICENSE`. Three.js is MIT-licensed by its authors; the make.fun
 kit file `vendor/makefun-game.ts` is included unchanged as the contest
 requires.
+
+## Local playtest
+Play at your own pace. The ring marks the suggested next tower. Each star
+brightens the lantern. Once all five towers shine the map reveals every
+remaining spark. No deadline or minimum star count.
+Run the regression from the repository root with Python Playwright installed:
+`CHROME=/path/to/chromium python tests/offline.py`. This uses file URLs,
+an offline context and controlled simulation steps between rendered frames.

@@ -54,4 +54,6 @@ with sync_playwright() as w:
     }""")
     print('8 headings, focus loss, well and camera passed',flush=True)
     assert not errors, errors
+    print(page.evaluate(Path("tests/journey.js").read_text()),flush=True)
+    assert not errors,errors
     browser.close()

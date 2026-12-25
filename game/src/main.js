@@ -48,7 +48,7 @@
   player.pos.y = Vale.heightAt(player.pos.x, player.pos.z);
   let camYaw = 0.35, camPitch = 0.34, camDist = 13.5;
   let started = false, litCount = 0, starCount = 0, finished = false;
-  const startTime = performance.now();
+  let elapsed = 0;
 
   const keys = {};
   addEventListener('keydown', e => {
@@ -107,6 +107,22 @@
     return best;
   }
 
+  const targetEl = document.getElementById('target');
+  const compass = document.getElementById('compass');
+  const directions = ['N','NE','E','SE','S','SW','W','NW'];
+  const route = Vale.ROUTE_ORDER.slice(1).map(i => towers[i]);
+  function updateGuide() {
+    const next = route.find(o => !o.lit);
+    compass.textContent = '◇ ' + directions[(Math.round(-camYaw * 4/Math.PI)%8+8)%8];
+    if (next) {
+      const dist = Math.round(Math.hypot(next.spot.x-player.pos.x,next.spot.z-player.pos.z));
+      targetEl.textContent = '◇ ' + next.spot.name + ' · ' + dist + ' m';
+    } else {
+      targetEl.textContent = starCount === motes.length ? '✦ All 30 gathered · Vale restored' :
+        '✦ Five lights rekindled · Find the remaining stars';
+    }
+  }
+
   function tryLightTower() {
     const t = nearestUnlitTower();
     if (!t || finished) return;
@@ -115,10 +131,11 @@
     t.beam.visible = true;
     t.light.intensity = 2.2;
     litCount += 1;
-    towerPips[litCount - 1].classList.add('lit');
+    towerPips[route.indexOf(t)].classList.add('lit');
     if (litCount >= towers.length) {
       finished = true;
-      const mins = Math.max(1, Math.round((performance.now() - startTime) / 60000));
+      const mins = Math.max(1, Math.round(elapsed / 60));
+      document.querySelector(".task").textContent = "All five towers shine. Explore freely.";
       toast('✦ The vale is lit ✦  ' + mins + ' min · ' + starCount + ' starfire');
     } else {
       toast(t.spot.name + ' is lit  ·  ' + litCount + ' of 5');
@@ -164,6 +181,18 @@
       mapCtx.beginPath(); mapCtx.arc(px(t.spot.x), pz(t.spot.z), 4.4, 0, 7); mapCtx.fill();
       mapCtx.strokeStyle = 'rgba(20,16,48,0.8)'; mapCtx.lineWidth = 1.2; mapCtx.stroke();
     });
+    const next = route.find(o => !o.lit);
+    if (next) {
+      mapCtx.strokeStyle = '#fff4bc';
+      mapCtx.beginPath(); mapCtx.arc(px(next.spot.x),pz(next.spot.z),7,0,7); mapCtx.stroke();
+    }
+    for (const m of motes) {
+      const p = m.mesh.position;
+      if (m.taken || (!finished && Math.hypot(p.x-player.pos.x,p.z-player.pos.z)>24)) continue;
+      mapCtx.fillStyle = '#ffed96';
+      mapCtx.fillRect(px(p.x)-1.2,pz(p.z)-1.2,2.4,2.4);
+    }
+    updateGuide();
     // player arrow
     mapCtx.save();
     mapCtx.translate(px(player.pos.x), pz(player.pos.z));
@@ -233,6 +262,7 @@
     requestAnimationFrame(step);
     const dt = Math.min(clock.getDelta(), 0.05);
     const t = clock.elapsedTime;
+    if (started && !finished) elapsed += dt;
 
     // movement, camera-relative
     let mx = 0, mz = 0;
@@ -293,7 +323,7 @@
     for (const mote of motes) {
       if (mote.taken) continue;
       mote.mesh.rotation.y += dt * 2.4;
-      mote.mesh.position.y += Math.sin(t * 2.2 + mote.phase) * dt * 0.55;
+      mote.mesh.position.y = mote.base + Math.sin(t * 2.2 + mote.phase) * .25;
       const d = mote.mesh.position.distanceTo(
         new THREE.Vector3(player.pos.x, player.pos.y + 1.4, player.pos.z));
       if (started && d < 2.1) {
@@ -301,8 +331,13 @@
         mote.mesh.visible = false;
         starCount += 1;
         starEl.textContent = String(starCount);
+        if (starCount === motes.length) toast('✦ All starfire gathered');
+        else if (starCount === 1) toast('✦ Starfire warms your lantern');
+        else if (starCount % 6 === 0) toast('✦ Lantern glow · ' + starCount + ' / 30');
       }
     }
+
+    courier.lanternLight.intensity *= 1 + starCount / 10;
 
     // tower prompt + beam shimmer
     promptEl.style.display = started && nearestUnlitTower() ? 'block' : 'none';
