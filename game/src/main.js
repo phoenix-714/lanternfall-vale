@@ -21,8 +21,7 @@
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
 
-  const preview = new URLSearchParams(location.search).has("shot");
-  const saved = preview ? null : LV.loadGame();
+  const saved = LV.loadGame();
   const state = saved || LV.freshState();
   if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
       && !saved) state.reducedMotion = true;
@@ -83,10 +82,8 @@
     grounded: true, swimming: false, speedNorm: 0, lean: 0,
     lanternRaised: false, lanternTimer: 0,
   };
-  LV.slidePastCottages(player.pos);
-  player.pos.y = LV.groundAt(player.pos.x, player.pos.z);
+  player.pos.y = LV.heightAt(player.pos.x, player.pos.z);
   const cam = { yaw: player.heading + Math.PI, pitch: 0.34, dist: 15 };
-  let snapView=false;
   let playing = false, paused = false, photo = false;
   let destination = null, toastTimer = 0, saveTimer = 0;
   let endingTime = state.delivered ? 30 : -1;
@@ -94,23 +91,8 @@
   // ---------- Input ----------
   const keys = {};
   window.addEventListener("keydown", (e) => {
-    reconcileShift(e);
-    // A key still repeating after blur or a modal is not a fresh press.
-    if (e.repeat) return;
+    keys[e.code] = true;
     if (!playing) return;
-    if(paused){
-      keys[e.code]=false;
-      if(!e.repeat&&e.code==="Escape"){
-        if($("letterOverlay").style.display==="flex")$("btnLetterClose").click();
-        else if($("atlasOverlay").style.display==="flex")toggleAtlas(false);
-        else togglePause(false);
-      }else if(!e.repeat&&e.code==="KeyM"&&$("atlasOverlay").style.display==="flex")toggleAtlas(false);
-      return;
-    }
-    if (/^(Key[WASD]|Arrow|Shift|Space)/.test(e.code)) {
-      LV.Touch.reset();
-      keys[e.code] = true;
-    }
     if (e.code === "KeyE") interact();
     if (e.code === "KeyF") { player.lanternRaised = true; player.lanternTimer = 2.6; }
     if (e.code === "KeyM") toggleAtlas();
@@ -119,21 +101,8 @@
     if (e.code === "Escape") togglePause();
     if (e.code === "Space") e.preventDefault();
   });
-  function reconcileShift(e) {
-    // Recover a missing keyup using the browser's next modifier snapshot.
-    if (!e.shiftKey) keys.ShiftLeft = keys.ShiftRight = false;
-  }
-  window.addEventListener("keyup", (e) => {
-    keys[e.code] = false;
-    reconcileShift(e);
-  });
-  window.addEventListener("pointerdown", (e) => {
-    if (e.pointerType === "touch") {
-      for (const key in keys) keys[key] = false;
-      dragging = false;
-      lastMouse = null;
-    } else reconcileShift(e);
-  }, true);
+  window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+  window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
 
   let dragging = false, lastMouse = null;
   const canvas = $("scene");
@@ -156,22 +125,7 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
   LV.Touch.init();
-  const mobile=document.body.classList.contains("touch");
-  $("openMap").onclick=()=>toggleAtlas(true);
-  $("openPause").onclick=()=>togglePause(true);
-  $("btnAct").onpointerdown=e=>{e.preventDefault();
-    if(!nearestInteractable()){player.lanternRaised=true;player.lanternTimer=2.6;}
-    else interact();};
-  function clearInput(){
-    for(const key in keys)keys[key]=false;
-    dragging=false; lastMouse=null;
-    LV.Touch.reset();
-    player.speedNorm = player.lean = 0;
-  }
-  window.addEventListener("pagehide", clearInput);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) clearInput(); });
-  window.addEventListener("blur",clearInput);
-  window.addEventListener("orientationchange",clearInput);
+  let touchActWas = false;
 
   // ---------- Language + HUD ----------
   function T() { return LV.STR[state.lang]; }
@@ -197,12 +151,6 @@
 
   function refreshText() {
     const t = T();
-    const zh=state.lang==="zh";
-    $("openMap").textContent=zh?"地图":"Map";
-    $("openPause").textContent=zh?"暂停":"Pause";
-    $("btnRun").textContent=zh?"跑":"Run";
-    $("btnJump").textContent=zh?"跳跃":"Jump";
-    $("btnAct").textContent=zh?"互动":"Act";
     $("gameTitle").textContent = t.title;
     $("gameSub").textContent = t.sub;
     $("btnStart").textContent = t.start;
@@ -239,7 +187,7 @@
     } else if (!state.delivered && starCount() < 12) text = t.questStar(12 - starCount());
     else if (!state.delivered) text = t.questTree;
     else text = t.questFree;
-    $("questText").textContent = mobile ? text.replace("按 E","靠近后点「点灯」").replace("press E","tap Light") : text;
+    $("questText").textContent = text;
     $("litCount").textContent = litCount();
     $("starCount").textContent = starCount();
     $("letterCount").textContent = litCount();
@@ -269,7 +217,7 @@
   function persist() {
     state.pos = { x: player.pos.x, z: player.pos.z };
     state.heading = player.heading;
-    if(!preview) LV.saveGame(state);
+    LV.saveGame(state);
   }
 
   // Apply lit state to beacon views, windows, meadows, pillars.
@@ -285,7 +233,7 @@
     const warm = litCount() / 5;
     LV.windowMats.forEach((mat, i) => {
       const on = i / Math.max(1, LV.windowMats.length) < warm + 0.12;
-      mat.color.set(on && litCount() > 0 ? 0xffdc91 : (i===6||i===7 ? 0xe09050 : 0x594638));
+      mat.color.set(on && litCount() > 0 ? 0xffc46b : 0x4a4238);
     });
     if (LV.windPillars) LV.windPillars.forEach((mat, i) => {
       mat.color.set(state.lit[i] ? 0xffd98a : 0x39405c);
@@ -315,7 +263,6 @@
     $("letterTitle").textContent = title;
     $("letterBody").textContent = body;
     $("letterOverlay").style.display = "flex";
-    clearInput();
     paused = true;
   }
 
@@ -336,7 +283,7 @@
       const b = LV.BEACONS[i];
       toast(t.lit(state.lang === "zh" ? b.zh : b.en));
       const letter = LV.LETTERS[i][state.lang];
-      setTimeout(() => {if(!paused&&state.lit[i])showLetter(letter[0],letter[1]);},900);
+      setTimeout(() => showLetter(letter[0], letter[1]), 900);
     } else if (near.kind === "read") {
       const letter = LV.LETTERS[near.data][state.lang];
       showLetter(letter[0], letter[1]);
@@ -359,10 +306,7 @@
       persist();
       refreshQuest();
       const reply = LV.replyLetter(state.lang, state);
-      setTimeout(() => {if(!paused&&state.delivered)showLetter(reply[0],reply[1]);},2600);
-    } else if(state.delivered) {
-      const reply=LV.replyLetter(state.lang,state);
-      showLetter(reply[0],reply[1]);
+      setTimeout(() => showLetter(reply[0], reply[1]), 2600);
     } else {
       toast(state.lang === "zh"
         ? "巨树的叶子沙沙响，像在数你走过的路。"
@@ -371,39 +315,24 @@
   }
 
   // ---------- Overlays and menus ----------
-  function refreshAtlas() {
-    const goal=currentTarget(), zh=state.lang==="zh";
-    LV.drawAtlas($("atlas"), state, state.lang, destination, goal);
-    let note=zh?"点地图标记目的地":"Tap the map to mark a spot";
-    if (goal) {
-      const name=destination ? (zh?"自选标记":"Custom pin")
-        : goal[state.lang] || (zh?"最近的星火":"Nearest spark");
-      const dist=Math.round(Math.hypot(goal.x-player.pos.x,goal.z-player.pos.z));
-      note=name+" · "+dist+" m\n"+note;
-    }
-    $("atlasNote").textContent=note;
-  }
   function toggleAtlas(force) {
     const el = $("atlasOverlay");
     const show = force !== undefined ? force : el.style.display !== "flex";
     el.style.display = show ? "flex" : "none";
-    if(show)clearInput();
     paused = show;
     if (show) {
       state.pos = { x: player.pos.x, z: player.pos.z };
-      refreshAtlas();
+      LV.drawAtlas($("atlas"), state, state.lang, destination);
     }
   }
   function togglePause(force) {
     const el = $("pauseOverlay");
     const show = force !== undefined ? force : el.style.display !== "flex";
     el.style.display = show ? "flex" : "none";
-    if(show)clearInput();
     paused = show;
     if (show) refreshText();
   }
   function togglePhoto() {
-    clearInput();
     photo = !photo;
     document.body.classList.toggle("photo", photo);
     if (photo) toast(T().photo);
@@ -419,15 +348,15 @@
   $("btnAtlasClose").addEventListener("click", () => toggleAtlas(false));
   $("btnAtlasMain").addEventListener("click", () => {
     destination = null;
-    refreshAtlas();
+    LV.drawAtlas($("atlas"), state, state.lang, destination);
   });
   $("atlas").addEventListener("click", (e) => {
     const r = e.target.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width * 400 - 200;
     const z = (e.clientY - r.top) / r.height * 400 - 200;
-    destination = LV.atlasPin(x, z);
+    destination = { x, z };
     state.pos = { x: player.pos.x, z: player.pos.z };
-    refreshAtlas();
+    LV.drawAtlas($("atlas"), state, state.lang, destination);
   });
   $("btnResume").addEventListener("click", () => togglePause(false));
   $("btnHome").addEventListener("click", () => {
@@ -443,8 +372,7 @@
     LV.importSave(file, (data) => {
       if (!data) { toast(T().badSave); return; }
       Object.assign(state, data);
-      LV.slidePastCottages(state.pos);
-      player.pos.set(state.pos.x, LV.groundAt(state.pos.x, state.pos.z), state.pos.z);
+      player.pos.set(state.pos.x, LV.heightAt(state.pos.x, state.pos.z), state.pos.z);
       starViews.forEach((v, i) => { v.visible = !state.starfire[i]; });
       applyProgress(); refreshText(); persist();
       toast(T().loaded);
@@ -477,7 +405,6 @@
   });
 
   function begin(continueJourney) {
-    snapView=true;
     if (!continueJourney && !state.started) {
       player.pos.set(LV.SPAWN.x, LV.heightAt(LV.SPAWN.x, LV.SPAWN.z), LV.SPAWN.z);
     }
@@ -487,22 +414,6 @@
     LV.Audio.ensure();
     applyProgress();
     persist();
-  }
-
-  // Fade-free cutaway on the occupied sightline only. Keep all routes walkable.
-  const village=scene.getObjectByName("village");
-  const homes=village.children.filter(g=>g.userData.cottage);
-  const sight=new THREE.Ray(), hit=new THREE.Vector3();
-  function frameVillage(target){
-    sight.origin.copy(target);
-    sight.direction.subVectors(camera.position,target);
-    const limit=sight.direction.length();
-    sight.direction.normalize();
-    for(const home of homes){
-      const bounds=home.userData.cottage;
-      home.visible=!(bounds.containsPoint(target) ||
-        (sight.intersectBox(bounds,hit)&&hit.distanceTo(target)<limit));
-    }
   }
 
   // ---------- Movement and physics ----------
@@ -519,9 +430,13 @@
     const len = Math.hypot(ix, iz);
     const moving = len > 0.12;
     const run = keys.ShiftLeft || keys.ShiftRight || LV.Touch.run;
+    const groundH = LV.heightAt(player.pos.x, player.pos.z);
+    const inWater = groundH < LV.WATER_Y - 0.55;
+    if (inWater && !player.swimming) LV.Audio.splash();
+    player.swimming = inWater;
     const speed = (player.swimming ? 5.2 : run ? 13.5 : 8.2) * Math.min(1, len);
     if (moving) {
-      const ang = Math.atan2(-ix, -iz) + cam.yaw + Math.PI;
+      const ang = Math.atan2(ix, -iz) + cam.yaw + Math.PI;
       let diff = ang - player.heading;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
@@ -532,33 +447,20 @@
       for (let s = 0; s < steps; s++) {
         const nx = player.pos.x + Math.sin(player.heading) * speed * dt / steps;
         const nz = player.pos.z + Math.cos(player.heading) * speed * dt / steps;
-        const nh = LV.groundAt(nx, nz);
+        const nh = LV.heightAt(nx, nz);
         if (nh - player.pos.y < 2.6 || !player.grounded) {
-          player.pos.x = LV.clampAxis(nx);
-          player.pos.z = LV.clampAxis(nz);
-          LV.slidePastCottages(player.pos);
+          player.pos.x = THREE.MathUtils.clamp(nx, -178, 178);
+          player.pos.z = THREE.MathUtils.clamp(nz, -178, 178);
         }
       }
     } else {
       player.lean *= 0.9;
     }
-    if (!moving) player.speedNorm = 0;
-    else {
-      const pace = (run ? 1 : .55) * Math.min(1, len);
-      player.speedNorm = Math.min(pace, player.speedNorm + dt * 6);
-    }
+    player.speedNorm += ((moving ? (run ? 1 : 0.55) : 0) - player.speedNorm)
+      * Math.min(1, dt * 8);
     // Gravity, jumping, swimming buoyancy.
-    // Query after movement, so jumping over a bank and stepping onto the
-    // bridge switch modes on the same frame as the player's actual crossing.
-    const groundH = LV.groundAt(player.pos.x, player.pos.z);
-    const waterY = LV.waterAt(player.pos.x, player.pos.z);
-    const deep = groundH < waterY - 0.55;
-    const inWater = deep && player.pos.y <= waterY + 0.1;
-    if (inWater && !player.swimming) LV.Audio.splash();
-    player.swimming = inWater;
-    const floorY = deep ? waterY - 0.35 : groundH;
-    const jump = keys.Space || LV.Touch.jump || LV.Touch.queued;
-    LV.Touch.queued=false;
+    const floorY = player.swimming ? LV.WATER_Y - 0.35 : groundH;
+    const jump = keys.Space || LV.Touch.jump;
     if (jump && player.grounded && !player.swimming) {
       player.velY = 8.6;
       player.grounded = false;
@@ -615,10 +517,8 @@
     const cz = target.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist;
     let cy = target.y + Math.sin(cam.pitch) * cam.dist;
     cy = Math.max(cy, LV.heightAt(cx, cz) + 1.6);   // keep out of the ground
-    camera.position.lerp(new THREE.Vector3(cx, cy, cz), snapView ? 1 : Math.min(1, dt * 7));
-    snapView=false;
+    camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 7));
     camera.lookAt(target);
-    frameVillage(target);
   }
 
   // ---------- Ambient animation ----------
@@ -718,27 +618,18 @@
       i === idx ? '<span class="mark">' + d + "</span>" : d).join(" · ");
     if (target) {
       const dist = Math.round(Math.hypot(target.x - player.pos.x, target.z - player.pos.z));
-      const turn=Math.atan2(target.x-player.pos.x,player.pos.z-target.z)+cam.yaw;
-      const arrow="↑↗→↘↓↙←↖"[(Math.round(turn*4/Math.PI)%8+8)%8];
-      compass=(mobile?"":compass+"　")+arrow+" "+dist+"m";
+      compass += "　✦ " + dist + "m";
     }
-    $("compass").innerHTML = !target&&mobile?"✦":compass;
+    $("compass").innerHTML = compass;
     const near = playing ? nearestInteractable() : null;
-    $("btnAct").classList.toggle("ready",!!near);
-    if(mobile){
-      const labels=state.lang==="zh" ? {light:"点灯",read:"读信",deliver:"送信",branch:"探索",tree:state.delivered?"回信":"聆听"} :
-        {light:"Light",read:"Read",deliver:"Send",branch:"Visit",tree:state.delivered?"Reply":"Listen"};
-      const action=near?labels[near.kind]:(state.lang==="zh"?"举灯":"Lift");
-      if($("btnAct").textContent!==action)$("btnAct").textContent=action;
-    }
     const prompt = $("prompt");
     if (near && !paused) {
       const t = T();
       const label = near.kind === "light" ? t.promptLight
         : near.kind === "read" ? t.promptRead
         : near.kind === "branch" ? t.promptBranch
-        : near.kind === "deliver" ? t.promptDeliver : state.delivered ? t.promptRead : t.promptTalk;
-      prompt.innerHTML = (mobile?"":"<b>E</b> ") + label;
+        : near.kind === "deliver" ? t.promptDeliver : t.promptTalk;
+      prompt.innerHTML = "<b>E</b> " + label;
       prompt.style.display = "block";
     } else {
       prompt.style.display = "none";
@@ -758,7 +649,8 @@
     elapsed += dt;
     if (playing && !paused) {
       stepPlayer(dt);
-
+      if (LV.Touch.act && !touchActWas) interact();
+      touchActWas = LV.Touch.act;
       saveTimer += dt;
       if (saveTimer > 12) { saveTimer = 0; persist(); }
     }

@@ -202,7 +202,7 @@
   function worldToMap(x, z, size) {
     return [(x + 200) / 400 * size, (z + 200) / 400 * size];
   }
-  LV.drawAtlas = function (canvas, state, lang, destination, goal) {
+  LV.drawAtlas = function (canvas, state, lang, destination) {
     const ctx = canvas.getContext("2d");
     const S = canvas.width;
     ctx.fillStyle = "#e8d9b0"; ctx.fillRect(0, 0, S, S);
@@ -232,31 +232,16 @@
       if (z === 78) ctx.moveTo(mx, my); else ctx.lineTo(mx, my);
     }
     ctx.stroke();
-    // Trace the real village footprints instead of a fixed line through
-    // buildings and unrelated beacons. The shaded rim cannot be entered.
-    const k = S / 400, edge = (200 - LV.WALK_LIMIT) * k;
-    ctx.fillStyle = "rgba(94,64,42,.23)";
-    ctx.beginPath(); ctx.rect(0,0,S,S); ctx.rect(edge,edge,S-2*edge,S-2*edge);
-    ctx.fill("evenodd");
-    ctx.strokeStyle = "#97643e"; ctx.lineWidth = 1.8;
-    ctx.setLineDash([7,5]); ctx.strokeRect(edge,edge,S-2*edge,S-2*edge);
-    ctx.setLineDash([]);
-    for (const {x,z,c,s,hx,hz} of LV.cottages) {
-      const [mx,my] = worldToMap(x,z,S);
-      ctx.save();
-      ctx.translate(mx,my); ctx.rotate(-Math.atan2(s,c));
-      ctx.fillStyle = "#995e43";
-      ctx.fillRect(-hx*k,-hz*k,2*hx*k,2*hz*k);
-      ctx.fillStyle = "#d99265";
-      ctx.fillRect(-hx*k,0,2*hx*k,hz*k);
-      ctx.restore();
-    }
-    // Outline the compass objective without hiding its completion colour.
-    if (goal && !destination) {
-      const [gx,gy] = worldToMap(goal.x,goal.z,S);
-      ctx.strokeStyle = "#ad3426"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(gx,gy,16,0,7); ctx.stroke();
-    }
+    // Courier route.
+    ctx.strokeStyle = "rgba(160,90,40,.75)"; ctx.lineWidth = 2.5;
+    ctx.setLineDash([7, 6]);
+    ctx.beginPath();
+    const route = [LV.SPAWN, LV.VILLAGE, LV.TREE, LV.BEACONS[1], LV.BEACONS[2]];
+    route.forEach((p, i) => {
+      const [mx, my] = worldToMap(p.x, p.z, S);
+      if (i === 0) ctx.moveTo(mx, my); else ctx.lineTo(mx, my);
+    });
+    ctx.stroke(); ctx.setLineDash([]);
     // Landmarks.
     ctx.font = "600 19px sans-serif"; ctx.textAlign = "center";
     const mark = (p, label, color, r) => {
@@ -265,10 +250,7 @@
       ctx.beginPath(); ctx.arc(mx, my, r || 8, 0, 7); ctx.fill();
       ctx.strokeStyle = "#6b4a22"; ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = "#4a3418";
-      const y = my - (p === LV.VILLAGE ? 55 : 22);
-      ctx.lineWidth = 5; ctx.strokeStyle = "#e8d9b0"; ctx.lineJoin = "round";
-      ctx.strokeText(label, mx, y);
-      ctx.fillText(label, mx, y);
+      ctx.fillText(label, mx, my - 14);
     };
     LV.BEACONS.forEach((b, i) => mark(b, lang === "zh" ? b.zh : b.en,
       state.lit[i] ? "#ffb84d" : "#9a958c", 10));
@@ -316,7 +298,7 @@
     // Courier arrow.
     ctx.save();
     ctx.translate(C, C);
-    ctx.rotate(Math.atan2(Math.sin(heading), -Math.cos(heading)));
+    ctx.rotate(Math.atan2(Math.sin(heading), -Math.cos(heading)) + Math.PI);
     ctx.fillStyle = "#fff3d6";
     ctx.beginPath();
     ctx.moveTo(0, -9); ctx.lineTo(6, 7); ctx.lineTo(-6, 7); ctx.closePath();
@@ -329,63 +311,39 @@
   // ---------- Touch input: joystick, look drag, pinch ----------
   LV.Touch = {
     move: { x: 0, y: 0 }, look: { dx: 0, dy: 0 }, zoomDelta: 0,
-    jump: false, queued: false, run: false, active: false,
+    jump: false, act: false, run: false, active: false,
     init() {
       const stick = document.getElementById("stick");
       const knob = document.getElementById("stickKnob");
       let stickId = null, lookId = null, lastLook = null;
       const pinch = new Map();
       let pinchDist = 0;
-      if ("ontouchstart" in window || navigator.maxTouchPoints > 0)
-        document.body.classList.add("touch");
-
-      // A gesture belongs to exactly one contact until it ends. Ignore late
-      // events from contacts that were invalidated by a menu or a device swap.
-      const owners = new Map();
-      const endStick = () => {
-        stickId = null;
-        this.active = false;
-        this.move.x = this.move.y = 0;
-        knob.style.transform = "";
-      };
-      const endAction = (key) => {
-        owners.delete(key);
-        this[key] = false;
-      };
-      this.reset = () => {
-        endStick();
-        endAction("run");
-        endAction("jump");
-        this.queued = false;
-        pinch.clear();
-        lookId = lastLook = null;
-        this.look.dx = this.look.dy = this.zoomDelta = 0;
-      };
+      const isTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+      if (isTouch) document.body.classList.add("touch");
       stick.addEventListener("pointerdown", (e) => {
-        if (stickId !== null || e.button !== 0) return;
+        stickId = e.pointerId; this.active = true;
         stick.setPointerCapture(e.pointerId);
-        stickId = e.pointerId;
-        this.active = true;
       });
       stick.addEventListener("pointermove", (e) => {
         if (e.pointerId !== stickId) return;
-        if (!e.buttons) { endStick(); return; }
         const r = stick.getBoundingClientRect();
-        const radius = r.width / 2;
-        const x = e.clientX - r.left - radius;
-        const y = e.clientY - r.top - radius;
-        const len = Math.hypot(x, y);
-        // Keep a neutral centre even when a thumb drifts a few pixels.
-        const power = THREE.MathUtils.clamp((len / radius - .17) / .73, 0, 1);
-        this.move.x = power * x / (len || 1);
-        this.move.y = power * y / (len || 1);
-        const shift = (r.width - knob.offsetWidth) * .5;
-        knob.style.transform = "translate(" + this.move.x * shift + "px," + this.move.y * shift + "px)";
+        let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
+        let dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+        const len = Math.hypot(dx, dy);
+        if (len > 1) { dx /= len; dy /= len; }
+        this.move.x = dx; this.move.y = dy;
+        knob.style.transform = "translate(" + dx * 34 + "px," + dy * 34 + "px)";
       });
+      const endStick = (e) => {
+        if (e.pointerId !== stickId) return;
+        stickId = null; this.move.x = 0; this.move.y = 0;
+        knob.style.transform = "";
+      };
+      stick.addEventListener("pointerup", endStick);
+      stick.addEventListener("pointercancel", endStick);
       const canvas = document.getElementById("scene");
       canvas.addEventListener("pointerdown", (e) => {
-        if (e.pointerType !== "touch" || pinch.size >= 2) return;
-        canvas.setPointerCapture(e.pointerId);
+        if (e.pointerType !== "touch") return;
         pinch.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pinch.size === 1) { lookId = e.pointerId; lastLook = { x: e.clientX, y: e.clientY }; }
         if (pinch.size === 2) {
@@ -410,41 +368,20 @@
       });
       const endLook = (e) => {
         pinch.delete(e.pointerId);
-        if(pinch.size===1)[lookId,lastLook]=pinch.entries().next().value;
-        else if(!pinch.size)lookId=lastLook=null;
+        if (e.pointerId === lookId) { lookId = null; lastLook = null; }
       };
-      const release = (e) => {
-        if (stickId === e.pointerId) endStick();
-        if (pinch.has(e.pointerId)) endLook(e);
-        for (const [key,id] of owners) {
-          if (e.pointerId !== id) continue;
-          endAction(key);
-          if (key === "jump" && e.type !== "pointerup") this.queued = false;
-        }
-      };
-      for (const type of ["pointerup","pointercancel","lostpointercapture"])
-        window.addEventListener(type, release, true);
-
-      function bind(id, key, input) {
+      canvas.addEventListener("pointerup", endLook);
+      canvas.addEventListener("pointercancel", endLook);
+      const bind = (id, key) => {
         const el = document.getElementById(id);
-        el.addEventListener("pointerdown", (e) => {
-          e.preventDefault();
-          if (owners.has(key) || e.button !== 0) return;
-          el.setPointerCapture(e.pointerId);
-          owners.set(key, e.pointerId);
-          if (key === "jump") input.queued = true;
-          input[key] = true;
-        });
-        // Captured pointers can leave the target without a pointerleave.
-        el.addEventListener("pointermove", (e) => {
-          if (owners.get(key) !== e.pointerId) return;
-          const r = el.getBoundingClientRect();
-          if (!e.buttons || e.clientX < r.left - 10 || e.clientX > r.right + 10 ||
-              e.clientY < r.top - 10 || e.clientY > r.bottom + 10) endAction(key);
-        });
-      }
-      bind("btnJump", "jump", this);
-      bind("btnRun", "run", this);
+        el.addEventListener("pointerdown", (e) => { e.preventDefault(); this[key] = true; });
+        el.addEventListener("pointerup", () => { this[key] = false; });
+        el.addEventListener("pointercancel", () => { this[key] = false; });
+        el.addEventListener("pointerleave", () => { this[key] = false; });
+      };
+      bind("btnJump", "jump");
+      bind("btnAct", "act");
+      bind("btnRun", "run");
     },
   };
 })();
