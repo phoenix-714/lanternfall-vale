@@ -311,47 +311,63 @@
   // ---------- Touch input: joystick, look drag, pinch ----------
   LV.Touch = {
     move: { x: 0, y: 0 }, look: { dx: 0, dy: 0 }, zoomDelta: 0,
-    jump: false, act: false, run: false, active: false,
+    jump: false, queued: false, run: false, active: false,
     init() {
       const stick = document.getElementById("stick");
       const knob = document.getElementById("stickKnob");
       let stickId = null, lookId = null, lastLook = null;
       const pinch = new Map();
       let pinchDist = 0;
-      const isTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
-      if (isTouch) document.body.classList.add("touch");
+      if ("ontouchstart" in window || navigator.maxTouchPoints > 0)
+        document.body.classList.add("touch");
+
+      // A gesture belongs to exactly one contact until it ends. Ignore late
+      // events from contacts that were invalidated by a menu or a device swap.
+      const owners = new Map();
+      const endStick = () => {
+        stickId = null;
+        this.active = false;
+        this.move.x = this.move.y = 0;
+        knob.style.transform = "";
+      };
+      const endAction = (key) => {
+        owners.delete(key);
+        this[key] = false;
+      };
+      this.reset = () => {
+        endStick();
+        endAction("run");
+        endAction("jump");
+        this.queued = false;
+        pinch.clear();
+        lookId = lastLook = null;
+        this.look.dx = this.look.dy = this.zoomDelta = 0;
+      };
       stick.addEventListener("pointerdown", (e) => {
-        if(stickId!==null)return;
-        stickId = e.pointerId; this.active = true;
+        if (stickId !== null || e.button !== 0) return;
         stick.setPointerCapture(e.pointerId);
+        stickId = e.pointerId;
+        this.active = true;
       });
       stick.addEventListener("pointermove", (e) => {
         if (e.pointerId !== stickId) return;
+        if (!e.buttons) { endStick(); return; }
         const r = stick.getBoundingClientRect();
-        let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
-        let dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
-        const len = Math.hypot(dx, dy);
-        if (len > 1) { dx /= len; dy /= len; }
-        this.move.x = dx; this.move.y = dy;
-        knob.style.transform = "translate(" + dx * 34 + "px," + dy * 34 + "px)";
+        const radius = r.width / 2;
+        const x = e.clientX - r.left - radius;
+        const y = e.clientY - r.top - radius;
+        const len = Math.hypot(x, y);
+        // Keep a neutral centre even when a thumb drifts a few pixels.
+        const power = THREE.MathUtils.clamp((len / radius - .17) / .73, 0, 1);
+        this.move.x = power * x / (len || 1);
+        this.move.y = power * y / (len || 1);
+        const shift = (r.width - knob.offsetWidth) * .5;
+        knob.style.transform = "translate(" + this.move.x * shift + "px," + this.move.y * shift + "px)";
       });
-      const endStick = (e) => {
-        if (e.pointerId !== stickId) return;
-        stickId = null; this.active=false; this.move.x = 0; this.move.y = 0;
-        knob.style.transform = "";
-      };
-      this.reset=()=>{
-        endStick({pointerId:stickId});
-        this.queued=this.jump=this.run=false;
-        pinch.clear();lookId=lastLook=null;
-        this.look.dx=this.look.dy=this.zoomDelta=0;
-      };
-      stick.addEventListener("lostpointercapture",endStick);
-      stick.addEventListener("pointerup", endStick);
-      stick.addEventListener("pointercancel", endStick);
       const canvas = document.getElementById("scene");
       canvas.addEventListener("pointerdown", (e) => {
-        if (e.pointerType !== "touch") return;
+        if (e.pointerType !== "touch" || pinch.size >= 2) return;
+        canvas.setPointerCapture(e.pointerId);
         pinch.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pinch.size === 1) { lookId = e.pointerId; lastLook = { x: e.clientX, y: e.clientY }; }
         if (pinch.size === 2) {
@@ -379,18 +395,38 @@
         if(pinch.size===1)[lookId,lastLook]=pinch.entries().next().value;
         else if(!pinch.size)lookId=lastLook=null;
       };
-      canvas.addEventListener("pointerup", endLook);
-      canvas.addEventListener("pointercancel", endLook);
-      const bind = (id, key) => {
-        const el = document.getElementById(id);
-        el.addEventListener("pointerdown", (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); if(key==="jump")this.queued=true; this[key] = true; });
-        el.addEventListener("pointerup", () => { this[key] = false; });
-        el.addEventListener("pointercancel", () => { this[key] = false; });
-        el.addEventListener("pointerleave", () => { this[key] = false; });
+      const release = (e) => {
+        if (stickId === e.pointerId) endStick();
+        if (pinch.has(e.pointerId)) endLook(e);
+        for (const [key,id] of owners) {
+          if (e.pointerId !== id) continue;
+          endAction(key);
+          if (key === "jump" && e.type !== "pointerup") this.queued = false;
+        }
       };
-      bind("btnJump", "jump");
+      for (const type of ["pointerup","pointercancel","lostpointercapture"])
+        window.addEventListener(type, release, true);
 
-      bind("btnRun", "run");
+      function bind(id, key, input) {
+        const el = document.getElementById(id);
+        el.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          if (owners.has(key) || e.button !== 0) return;
+          el.setPointerCapture(e.pointerId);
+          owners.set(key, e.pointerId);
+          if (key === "jump") input.queued = true;
+          input[key] = true;
+        });
+        // Captured pointers can leave the target without a pointerleave.
+        el.addEventListener("pointermove", (e) => {
+          if (owners.get(key) !== e.pointerId) return;
+          const r = el.getBoundingClientRect();
+          if (!e.buttons || e.clientX < r.left - 10 || e.clientX > r.right + 10 ||
+              e.clientY < r.top - 10 || e.clientY > r.bottom + 10) endAction(key);
+        });
+      }
+      bind("btnJump", "jump", this);
+      bind("btnRun", "run", this);
     },
   };
 })();

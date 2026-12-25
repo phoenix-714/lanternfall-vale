@@ -93,7 +93,9 @@
   // ---------- Input ----------
   const keys = {};
   window.addEventListener("keydown", (e) => {
-    keys[e.code] = true;
+    reconcileShift(e);
+    // A key still repeating after blur or a modal is not a fresh press.
+    if (e.repeat) return;
     if (!playing) return;
     if(paused){
       keys[e.code]=false;
@@ -104,7 +106,10 @@
       }else if(!e.repeat&&e.code==="KeyM"&&$("atlasOverlay").style.display==="flex")toggleAtlas(false);
       return;
     }
-    if(e.repeat)return;
+    if (/^(Key[WASD]|Arrow|Shift|Space)/.test(e.code)) {
+      LV.Touch.reset();
+      keys[e.code] = true;
+    }
     if (e.code === "KeyE") interact();
     if (e.code === "KeyF") { player.lanternRaised = true; player.lanternTimer = 2.6; }
     if (e.code === "KeyM") toggleAtlas();
@@ -113,8 +118,21 @@
     if (e.code === "Escape") togglePause();
     if (e.code === "Space") e.preventDefault();
   });
-  window.addEventListener("keyup", (e) => { keys[e.code] = false; });
-  window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
+  function reconcileShift(e) {
+    // Recover a missing keyup using the browser's next modifier snapshot.
+    if (!e.shiftKey) keys.ShiftLeft = keys.ShiftRight = false;
+  }
+  window.addEventListener("keyup", (e) => {
+    keys[e.code] = false;
+    reconcileShift(e);
+  });
+  window.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch") {
+      for (const key in keys) keys[key] = false;
+      dragging = false;
+      lastMouse = null;
+    } else reconcileShift(e);
+  }, true);
 
   let dragging = false, lastMouse = null;
   const canvas = $("scene");
@@ -147,7 +165,10 @@
     for(const key in keys)keys[key]=false;
     dragging=false; lastMouse=null;
     LV.Touch.reset();
+    player.speedNorm = player.lean = 0;
   }
+  window.addEventListener("pagehide", clearInput);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) clearInput(); });
   window.addEventListener("blur",clearInput);
   window.addEventListener("orientationchange",clearInput);
 
@@ -369,6 +390,7 @@
     if (show) refreshText();
   }
   function togglePhoto() {
+    clearInput();
     photo = !photo;
     document.body.classList.toggle("photo", photo);
     if (photo) toast(T().photo);
@@ -509,8 +531,11 @@
     } else {
       player.lean *= 0.9;
     }
-    player.speedNorm += ((moving ? (run ? 1 : 0.55) : 0) - player.speedNorm)
-      * Math.min(1, dt * 8);
+    if (!moving) player.speedNorm = 0;
+    else {
+      const pace = (run ? 1 : .55) * Math.min(1, len);
+      player.speedNorm = Math.min(pace, player.speedNorm + dt * 6);
+    }
     // Gravity, jumping, swimming buoyancy.
     const floorY = player.swimming ? LV.WATER_Y - 0.35 : groundH;
     const jump = keys.Space || LV.Touch.jump || LV.Touch.queued;
