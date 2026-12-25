@@ -58,4 +58,20 @@ with sync_playwright() as w:
     assert not errors, errors
     print(page.evaluate(Path("tests/journey.js").read_text()),flush=True)
     assert not errors,errors
+    page.evaluate("""() => {
+      key('Escape');key('Escape',false);
+      if(document.querySelector('#pause').hidden)throw Error('pause');
+      document.querySelector('#quality').click();
+      document.querySelector('#home').click();
+      framesN(3);
+      if(cat.position.z!==105)throw Error('home');
+    }""")
+    page.reload(timeout=120000)
+    assert page.locator('.go').inner_text() == 'CONTINUE'
+    page.locator('.go').evaluate('(el)=>el.click()')
+    assert page.locator('#towers .lit').count()==5
+    assert page.locator('#star-count').inner_text()=='30'
+    assert page.locator('#quality').text_content().endswith('Light')
+    print('pause, home, graphics and reload passed')
+    assert not errors,errors
     browser.close()

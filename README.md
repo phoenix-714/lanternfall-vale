@@ -56,3 +56,9 @@ remaining spark. No deadline or minimum star count.
 Run the regression from the repository root with Python Playwright installed:
 `CHROME=/path/to/chromium python tests/offline.py`. This uses file URLs,
 an offline context and controlled simulation steps between rendered frames.
+
+Press Esc for pause, Return to village or lighter graphics. Continue restores
+the latest checkpoint in this browser. Collecting, lighting, pausing and
+leaving the page save progress where localStorage is available. Moving the
+folder or changing browsers may give you a fresh save. New Journey requires
+a second click to replace the current save. Screenshot presets never save.

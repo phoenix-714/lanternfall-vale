@@ -53,6 +53,11 @@
 
   const keys = {};
   addEventListener('keydown', e => {
+    if (e.code === 'Escape' && started && !e.repeat) {
+      setPaused(!paused);
+      return;
+    }
+    if (!started || paused) return;
     keys[e.code] = true;
     if (e.code === 'Space') e.preventDefault();
     if (started && !e.repeat && e.code === 'KeyE') tryLightTower();
@@ -74,6 +79,7 @@
     lastX = e.clientX; lastY = e.clientY;
   });
   addEventListener('wheel', e => {
+    if (!started || paused) return;
     camDist = Math.min(30, Math.max(6.5, camDist + Math.sign(e.deltaY) * 1.6));
   }, { passive: true });
   addEventListener('resize', () => {
@@ -83,7 +89,102 @@
   });
 
   const titleEl = document.getElementById('title');
-  titleEl.addEventListener('click', () => { started = true; titleEl.style.display = 'none'; });
+  const saveKey = 'lanternfall.vale.journey.v1';
+  const pauseMenu = document.getElementById('pause');
+  const saveInfo = document.getElementById('save-info');
+  const restart = document.getElementById('restart');
+  const quality = document.getElementById('quality');
+  let paused = false, low = false, saved = null, canSave = !shot;
+  function setQuality(value) {
+    low = value;
+    renderer.setPixelRatio(low ? Math.min(.8, devicePixelRatio) : Math.min(2,devicePixelRatio));
+    quality.textContent = 'Graphics · ' + (low ? 'Light' : 'Full');
+  }
+  function checkpoint() {
+    if (!started || !canSave) return;
+    try {
+      localStorage.setItem(saveKey, JSON.stringify({
+        lights:towers.map(t=>t.lit), stars:motes.map(m=>m.taken),
+        x:player.pos.x, z:player.pos.z, yaw:camYaw, elapsed, low
+      }));
+    } catch {
+      canSave=false;
+      toast('Storage unavailable · Session only');
+    }
+  }
+  function loadCheckpoint() {
+    if (shot) return;
+    try {
+      const data = JSON.parse(localStorage.getItem(saveKey));
+      if (!data) return;
+      const flags=(a,n)=>Array.isArray(a) && a.length===n && a.every(f=>typeof f==='boolean');
+      if (!flags(data.lights,towers.length) || !flags(data.stars,motes.length) ||
+        ![data.x,data.z,data.yaw,data.elapsed].every(Number.isFinite) ||
+        Math.max(Math.abs(data.x),Math.abs(data.z))>Vale.SIZE*.47 || data.elapsed<0) return;
+      saved=data;
+      titleEl.querySelector('.go').textContent='CONTINUE';
+      restart.hidden=false;
+      saveInfo.textContent=data.lights.filter(Boolean).length+' / 5 towers · '+
+        data.stars.filter(Boolean).length+' / 30 starfire';
+    } catch {
+      saveInfo.textContent='Save unavailable · Play a new journey';
+    }
+  }
+  function restore(data) {
+    camYaw=data.yaw;
+    elapsed=data.elapsed;
+    setQuality(data.low===true);
+    player.pos.set(data.x,Math.max(Vale.heightAt(data.x,data.z),Vale.WATER_Y-.35),data.z);
+    player.heading=camYaw+Math.PI;
+    towers.forEach((o,i)=>{ if(data.lights[i]) ignite(o); });
+    finished=litCount===towers.length;
+    if(finished) document.querySelector('.task').textContent='All five towers shine. Explore freely.';
+    motes.forEach((m,i)=>{
+      m.taken=data.stars[i];m.mesh.visible=!m.taken;
+      if(m.taken) starCount++;
+    });
+    starEl.textContent=String(starCount);
+  }
+  function setPaused(value) {
+    paused=value;
+    pauseMenu.hidden=!value;
+    dragging=false;
+    for (const k in keys) keys[k]=false;
+    if(value) {
+      checkpoint();
+      document.getElementById('progress').textContent=litCount+' / 5 lights · '+starCount+
+        ' / 30 starfire · '+(canSave?'Saved locally':'Session only');
+      document.getElementById('resume').focus();
+    }
+    clock.getDelta();
+  }
+  titleEl.addEventListener('click', e => {
+    if(e.target===restart) {
+      if(!restart.dataset.confirm) {
+        restart.dataset.confirm='yes';
+        restart.textContent='REPLACE SAVED JOURNEY?';
+        return;
+      }
+      saved=null;
+    }
+    if(saved)restore(saved);
+    started=true;
+    titleEl.style.display='none';
+    checkpoint();
+    drawMinimap();
+  });
+  document.getElementById('resume').onclick=()=>setPaused(false);
+  document.getElementById('home').onclick=()=>{
+    player.pos.set(Vale.VILLAGE.x, Vale.heightAt(0,Vale.VILLAGE.z+9), Vale.VILLAGE.z+9);
+    player.velY=0;player.grounded=true;player.heading=Math.PI;
+    camYaw=.35;camPitch=.19;camDist=13.5;
+    checkpoint();setPaused(false);drawMinimap();
+  };
+  quality.onclick=()=>{setQuality(!low);checkpoint();};
+  addEventListener('pagehide',checkpoint);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden && started && !paused && !shot) setPaused(true);
+  });
 
   // --- HUD -------------------------------------------------------------------
   const towerPips = [...document.querySelectorAll('#towers span')];
@@ -124,15 +225,20 @@
     }
   }
 
-  function tryLightTower() {
-    const t = nearestUnlitTower();
-    if (!t || finished) return;
+  function ignite(t) {
     t.lit = true;
     t.lampMat.color.set(0xffd98a);
     t.beam.visible = true;
     t.light.intensity = 2.2;
     litCount += 1;
     towerPips[route.indexOf(t)].classList.add('lit');
+  }
+
+  function tryLightTower() {
+    const t=nearestUnlitTower();
+    if (!t || finished) return;
+    ignite(t);
+    checkpoint();
     if (litCount >= towers.length) {
       finished = true;
       const mins = Math.max(1, Math.round(elapsed / 60));
@@ -237,6 +343,7 @@
     player.pos.y = Vale.heightAt(player.pos.x, player.pos.z);
   }
   if (shot) applyShot(shot);
+  else loadCheckpoint();
 
   // --- main loop ---------------------------------------------------------------
   const clock = new THREE.Clock();
@@ -269,6 +376,7 @@
   let boom = camDist;
   function step() {
     requestAnimationFrame(step);
+    if(paused) return;
     const dt = Math.min(clock.getDelta(), 0.05);
     const t = clock.elapsedTime;
     if (started && !finished) elapsed += dt;
@@ -339,6 +447,7 @@
         mote.taken = true;
         mote.mesh.visible = false;
         starCount += 1;
+        checkpoint();
         starEl.textContent = String(starCount);
         if (starCount === motes.length) toast('✦ All starfire gathered');
         else if (starCount === 1) toast('✦ Starfire warms your lantern');
