@@ -95,8 +95,21 @@ with sync_playwright() as w:
       framesN(3);
       if(cat.position.z!==105)throw Error('home');
     }""")
+    page.evaluate("key('Escape');key('Escape',false)")
+    with page.expect_download() as download:
+        page.locator('#export').evaluate('(el)=>el.click()')
+    exported=download.value.path().read_bytes()
+    import json
+    data=json.loads(exported)
+    assert all(data['lights']) and all(data['stars']) and data['delivered']
     page.reload(timeout=120000)
     assert page.locator('.go').inner_text() == 'CONTINUE'
+    bad=dict(data,x=9999999)
+    page.locator('#save-file').set_input_files(dict(name='bad.json',mimeType='application/json',buffer=json.dumps(bad).encode()))
+    page.wait_for_function("document.querySelector('#save-info').textContent.includes('Invalid')",polling=100)
+    assert page.evaluate('JSON.parse(localStorage.getItem("lanternfall.vale.journey.v1")).x')==0
+    page.locator('#save-file').set_input_files(dict(name='copy.json',mimeType='application/json',buffer=exported))
+    page.wait_for_function("document.querySelector('#save-info').textContent.includes('Continue to import')",polling=100)
     page.locator('.go').evaluate('(el)=>el.click()')
     assert page.locator('#towers .lit').count()==5
     assert page.locator('#star-count').inner_text()=='30'

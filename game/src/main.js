@@ -157,13 +157,23 @@
     renderer.setPixelRatio(low ? Math.min(.8, devicePixelRatio) : Math.min(2,devicePixelRatio));
     quality.textContent = tr('Graphics · ' + (low ? 'Light' : 'Full'),low?'画质 · 轻量':'画质 · 完整');
   }
+  function snapshot() {
+    return {
+      format:saveKey, lights:towers.map(t=>t.lit), stars:motes.map(m=>m.taken),
+      x:player.pos.x,z:player.pos.z,yaw:camYaw,elapsed,low,delivered
+    };
+  }
+  function validSave(data) {
+    const flags=(a,n)=>Array.isArray(a) && a.length===n && a.every(f=>typeof f==='boolean');
+    return data && flags(data.lights,towers.length) && flags(data.stars,motes.length) &&
+      [data.x,data.z,data.yaw,data.elapsed].every(Number.isFinite) &&
+      Math.max(Math.abs(data.x),Math.abs(data.z))<=Vale.SIZE*.47 &&
+      Math.abs(data.yaw)<1e7 && data.elapsed>=0 && data.elapsed<1e9;
+  }
   function checkpoint() {
     if (!started || !canSave) return;
     try {
-      localStorage.setItem(saveKey, JSON.stringify({
-        lights:towers.map(t=>t.lit), stars:motes.map(m=>m.taken),
-        x:player.pos.x, z:player.pos.z, yaw:camYaw, elapsed, low, delivered
-      }));
+      localStorage.setItem(saveKey,JSON.stringify(snapshot()));
     } catch {
       canSave=false;
       toast(tr('Storage unavailable · Session only','无法存档，进度仅本次有效'));
@@ -173,6 +183,8 @@
     document.documentElement.lang=tr('en','zh-CN');
     const labels=[
       ['#language','简体中文','English'],
+      ['#import','Import save','导入存档'],
+      ['#export','Export save','导出存档'],
       ['#title p','One small courier. Five dark towers. A valley waiting for its light.','一只橘猫，五座灯塔。山谷正等着你捎来星光。'],
       ['#title .go',saved?'CONTINUE':'BEGIN JOURNEY',saved?'继续旅程':'踏上旅程'],
       ['#restart','NEW JOURNEY','重新出发'],
@@ -207,21 +219,53 @@
     try {
       const data = JSON.parse(localStorage.getItem(saveKey));
       if (!data) return;
-      const flags=(a,n)=>Array.isArray(a) && a.length===n && a.every(f=>typeof f==='boolean');
-      if (!flags(data.lights,towers.length) || !flags(data.stars,motes.length) ||
-        ![data.x,data.z,data.yaw,data.elapsed].every(Number.isFinite) ||
-        Math.max(Math.abs(data.x),Math.abs(data.z))>Vale.SIZE*.47 || data.elapsed<0) return;
+      if(!validSave(data))throw Error('Invalid checkpoint');
       saved=data;
       restart.hidden=false;
     } catch {
       saveInfo.textContent=tr('Save unavailable · Play a new journey','无法读取存档，可重新出发');
     }
   }
+  document.getElementById('export').onclick=()=>{
+    const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot())],{type:'application/json'}));
+    const link=document.createElement('a');
+    link.download='Lanternfall-Vale-save.json';
+    link.href=url;link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+  };
+  const fileInput=document.getElementById('save-file');
+  fileInput.onclick=e=>e.stopPropagation();
+  document.getElementById('import').onclick=e=>{
+    e.stopPropagation();
+    fileInput.click();
+  };
+  fileInput.onchange=async()=>{
+    const file=fileInput.files[0];
+    fileInput.value='';
+    if(!file || started)return;
+    try {
+      if(file.size>8192)throw Error('file too large');
+      const data=JSON.parse(await file.text());
+      if(started)return;
+      if(!validSave(data) || data.format!==saveKey)throw Error('invalid format');
+      // Stage progress only. The active checkpoint changes when Continue is clicked.
+      saved=data;
+      restart.hidden=false;
+      localize();
+      saveInfo.textContent+=tr(' · Continue to import',' · 点继续旅程后导入');
+    } catch {
+      saveInfo.textContent=tr('Invalid file. Current progress unchanged.','文件无效，原进度未改变。');
+    }
+  };
   function restore(data) {
     camYaw=data.yaw;
     elapsed=data.elapsed;
     setQuality(data.low===true);
     player.pos.set(data.x,floorAt(data.x,data.z),data.z);
+    // Saved coordinates can intersect objects added by a later map revision.
+    if(Vale.solids.some(o=>separate(player.pos,o,.5,true))) {
+      player.pos.set(0,floorAt(0,Vale.VILLAGE.z+9),Vale.VILLAGE.z+9);
+    }
     player.heading=camYaw+Math.PI;
     towers.forEach((o,i)=>{ if(data.lights[i]) ignite(o); });
     finished=litCount===towers.length;
