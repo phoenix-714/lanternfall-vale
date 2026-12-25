@@ -515,8 +515,23 @@
     if (finished && !delivered && starCount>=12 && treeDistance()<12) {
       delivered=true;
       if(!calm){
-        camYaw=Math.atan2(player.pos.x-Vale.GREAT_TREE.x,player.pos.z-Vale.GREAT_TREE.z);
-        camPitch=-.24;camDist=23;
+        const face=Math.atan2(player.pos.x-Vale.GREAT_TREE.x,player.pos.z-Vale.GREAT_TREE.z);
+        // Choose the nearest free view of the canopy once, leaving orbit controls free.
+        let best=-1;
+        gather(player.pos,30);
+        for(const step of [0,1,-1,2,-2,3,-3,4,-4,5,-5]){
+          const yaw=face+step*.09;
+          let reach=0;
+          for(let d=1;d<=23;d+=.5){
+            probe.set(player.pos.x+Math.sin(yaw)*d,player.pos.y+2.65+.165*d,player.pos.z+Math.cos(yaw)*d);
+            if(probe.y<Vale.heightAt(probe.x,probe.z)+.55||
+              nearby.some(o=>probe.y<o.top+.3&&separate(probe,o,o.radius<.7?1.7:.4,true)))break;
+            reach=d;
+          }
+          const score=reach-Math.abs(step)*.35;
+          if(score>best){best=score;camYaw=yaw;}
+        }
+        camPitch=-.105;camDist=23;
       }
       toast(tr('✉ The last letter flies home · Lanterns rise','✉ 最后一封信已送达，纸灯升空了'));
       checkpoint();drawMinimap();
@@ -745,6 +760,7 @@
     const afloat=player.grounded && Vale.heightAt(player.pos.x,player.pos.z)<Vale.WATER_Y-.65;
     const speed = afloat ? (sprint?7.8:5.2) : sprint ? 13.5 : 7.2;
     const beforeX=player.pos.x,beforeZ=player.pos.z;
+    let turnLean=0;
     if (moving) {
       const len = Math.hypot(mx, mz);
       const sin = Math.sin(camYaw), cos = Math.cos(camYaw);
@@ -755,6 +771,7 @@
       let diff = targetHeading - player.heading;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
+      turnLean=diff;
       player.heading += diff * Math.min(1, dt * 11);
       gather(player.pos,9);
       for (let i = 0; i < 2; i++) {
@@ -797,7 +814,7 @@
     const stream=Brook.distance(player.pos.x,player.pos.z)<.8;
     const surface=stream ? Brook.level(player.pos.z) : Vale.WATER_Y;
     const wet=player.grounded && player.pos.y<surface-.04;
-    courier.animate(dt, player.speedNorm, !player.grounded, t,afloat,calm);
+    courier.animate(dt, player.speedNorm, !player.grounded, t,afloat,calm,wet,turnLean);
 
     probe.copy(player.pos); probe.y += 1.4;
     // starfire motes: bob, spin, collect
@@ -862,7 +879,9 @@
     focus.copy(player.pos); focus.y += shot==='tower'||shot==='vale'||shot==='snow' ? 5.2 : 2.65;
     // At the horizon, switch from orbiting down to tilting our gaze up.
     // The obstruction probe still follows the physical camera, above the ground.
-    const orbitPitch=Math.max(-.075,camPitch);
+    // On delivery, lift the boom above the bank while retaining the upward gaze.
+    const framing=delivered&&!calm&&!shot?THREE.MathUtils.smoothstep(camDist,16,23):0;
+    const orbitPitch=Math.max(-.075+.24*framing,camPitch);
     const bx = Math.sin(camYaw) * Math.cos(orbitPitch);
     const bz = Math.cos(camYaw) * Math.cos(orbitPitch);
     const by = Math.sin(orbitPitch);

@@ -23,6 +23,8 @@ with sync_playwright() as w:
       window.cat=world.children.find(o=>o.isGroup&&o.position.z===105);
       window.key=(code,down=true)=>dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code}));
       window.raised=0;
+      window.gripError=0;
+      const paw=cat.getObjectByName('lantern-paw');
       const lantern=cat.getObjectByName('courier-lantern');
       window.measure=()=>{
         const result=[];
@@ -60,6 +62,8 @@ with sync_playwright() as w:
           while(Math.hypot(q.x-pos.x,q.z-pos.z)>.42){
             const aim=Math.atan2(pos.x-q.x,pos.z-q.z);
             orbit((yaw-aim)/.0052);yaw=aim;tick();raised=Math.max(raised,lantern.position.y);
+            const handle=lantern.localToWorld(new THREE.Vector3(0,.4,0));
+            gripError=Math.max(gripError,handle.distanceTo(paw.getWorldPosition(new THREE.Vector3())));
             if(++n>40)throw Error('trail blocked '+i);
           }
           if(stops.includes(q)){key('KeyE');key('KeyE',false)}
@@ -97,7 +101,8 @@ with sync_playwright() as w:
             p.evaluate("framesN(40)")
             assert p.evaluate("world.getObjectByName('bloom-0').count===470&&world.getObjectByName('bloom-1').count===0")
             shot('garden')
-    assert p.evaluate("raised")>1.98
+    assert p.evaluate("raised")>1.34
+    assert p.evaluate("gripError")<.001
     assert p.locator('#towers .lit').count()==5
     if sides:
         assert p.evaluate("JSON.parse(localStorage.getItem('lanternfall.vale.journey.v1')).gifts")==[True,True]
@@ -143,6 +148,7 @@ with sync_playwright() as w:
       if(world.getObjectByName('sky').material.uniforms.aurora.value<.97)throw Error('finale');
     }""")
     shot('last')
+    assert p.evaluate('cat.position.clone().project(cam).y>-.94'), 'feet clipped'
     p.evaluate('''()=>{
       key('Escape');key('Escape',false);document.querySelector('#home').click();framesN(90);
       const houses=world.children.filter(o=>o.name==='cottage');
