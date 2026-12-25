@@ -392,7 +392,36 @@ const Vale = (() => {
       new THREE.MeshLambertMaterial({ color: 0x5d4330 }));
     trunk.position.y = 8.5;
     g.add(trunk);
-    const leafMat = new THREE.MeshLambertMaterial({ color: 0x3d6b4f });
+    // Eight forked boughs shelter the hanging mail below the crown.
+    const boughs = new THREE.InstancedMesh(new THREE.CylinderGeometry(.48,1,1,7),trunk.material,24);
+    const ribbons = new THREE.InstancedMesh(new THREE.BoxGeometry(.09,1,.055),
+      new THREE.MeshLambertMaterial({color:0xbf5844}),16);
+    const charms = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.32),
+      new THREE.MeshBasicMaterial({color:0xffd78e}),16);
+    const axis=new THREE.Vector3(0,1,0), pose=new THREE.Object3D();
+    function branch(i,a,b,r){
+      pose.position.lerpVectors(a,b,.5);
+      pose.scale.set(r,a.distanceTo(b)+.35,r);
+      pose.quaternion.setFromUnitVectors(axis,b.clone().sub(a).normalize());
+      pose.updateMatrix();
+      boughs.setMatrixAt(i,pose.matrix);
+    }
+    for(let i=0;i<8;i++){
+      const angle=i*Math.PI/4, h=8.6+hash2(i,93)*2;
+      const polar=(r,y,da=0)=>new THREE.Vector3(r*Math.sin(angle+da),y,r*Math.cos(angle+da));
+      const elbow=polar(5,h);
+      branch(3*i,polar(1.25,h-3.7,-.3),elbow,1.28);
+      for(let j=0;j<2;j++){
+        const k=i*2+j, end=polar(j?8:6.5,14+j,.44*j-.22);
+        branch(3*i+j+1,elbow,end,.68);
+        const hook=elbow.clone().lerp(end,.24+.28*j);
+        const drop=hook.y-4.2-hash2(k,27)*2.7;
+        ribbons.setMatrixAt(k,new THREE.Matrix4().makeScale(1,drop,1).setPosition(hook.x,hook.y-drop/2,hook.z));
+        charms.setMatrixAt(k,new THREE.Matrix4().makeScale(1,1.7,1).setPosition(hook.x,hook.y-drop,hook.z));
+      }
+    }
+    g.add(boughs,ribbons,charms);
+    const leafMat = new THREE.MeshLambertMaterial({ color: 0x548562, flatShading:true });
     [[0, 20.5, 0, 8.6], [-5.6, 17.6, 2, 5.6], [5.8, 18.2, -1.6, 6.1], [0.6, 24.6, -3.4, 5.2], [-2.4, 22.8, 4.6, 4.8]]
       .forEach(([x, y, z, r]) => {
         const blob = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), leafMat);

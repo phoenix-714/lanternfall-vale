@@ -459,7 +459,7 @@
       delivered=true;
       if(!calm){
         camYaw=Math.atan2(player.pos.x-Vale.GREAT_TREE.x,player.pos.z-Vale.GREAT_TREE.z);
-        camPitch=.09;camDist=18;
+        camPitch=-.24;camDist=23;
       }
       toast(tr('✉ The last letter flies home · Lanterns rise','✉ 最后一封信已送达，纸灯升空了'));
       checkpoint();drawMinimap();
