@@ -83,6 +83,30 @@
     #minimapWrap { transform: scale(.72); transform-origin: top right; }
     #compass { display: none; }
   }
+
+  #stick,.touchBtn{touch-action:none;pointer-events:auto;user-select:none;-webkit-user-select:none}
+  #stickKnob{pointer-events:none}
+  .touch #touchUI button{background:#221d37c9;border:1px solid #ffdc9aa6;color:#ffedc9;width:52px;height:52px;letter-spacing:0}
+  .touch #touchUI button:active,.touch #touchUI .ready{background:#ffda8c;color:#332036}
+  .touch #stick{left:5vw;bottom:6vh;width:clamp(92px,27vmin,124px);height:auto;aspect-ratio:1}
+  #btnRun{right:4vw;bottom:calc(6vh + 84px)}
+  #btnJump{right:calc(4vw + 58px);bottom:calc(6vh + 36px)}
+  #btnAct{right:4vw;bottom:6vh}
+  #openMap,#openPause{top:9px;right:9px}
+  #openMap{right:67px}
+  .touch #quest{left:8px;top:8px;max-width:calc(100vw - 140px);padding:7px 10px}
+  .touch #quest h2,.touch #minimapWrap,.touch #beaconPips{display:none}
+  .touch #quest p,.touch #counts,.touch #counts b{font-size:12px}
+  .touch #counts{margin-top:2px;gap:9px}
+  .touch #compass{display:block;top:69px;left:9px;transform:none;padding:4px 9px;letter-spacing:0}
+  .touch #toast,.touch #prompt{top:26%;bottom:auto;font-size:13px;padding:6px 10px;white-space:normal}
+  .touch #prompt{top:40%}
+  .touch .card {padding:14px}
+  .touch #atlas{display:block;width:min(100%,54vh);margin:auto}
+  .touch #atlasCard{max-height:98vh}
+  .touch #atlasCard .btnRow{margin-top:6px}
+  .touch #atlasTitle{display:none}
+  body:has(.overlay[style*="flex"]) #touchUI{display:none}
 </style>
 </head>
 <body>
@@ -111,6 +135,7 @@
 </div>
 
 <div id="touchUI">
+  <button class="touchBtn" id="openMap">地图</button><button class="touchBtn" id="openPause">暂停</button>
   <div id="stick"><div id="stickKnob"></div></div>
   <button class="touchBtn" id="btnJump">跳</button>
   <button class="touchBtn" id="btnAct">互动</button>

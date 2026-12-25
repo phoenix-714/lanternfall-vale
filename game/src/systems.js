@@ -321,6 +321,7 @@
       const isTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
       if (isTouch) document.body.classList.add("touch");
       stick.addEventListener("pointerdown", (e) => {
+        if(stickId!==null)return;
         stickId = e.pointerId; this.active = true;
         stick.setPointerCapture(e.pointerId);
       });
@@ -336,9 +337,16 @@
       });
       const endStick = (e) => {
         if (e.pointerId !== stickId) return;
-        stickId = null; this.move.x = 0; this.move.y = 0;
+        stickId = null; this.active=false; this.move.x = 0; this.move.y = 0;
         knob.style.transform = "";
       };
+      this.reset=()=>{
+        endStick({pointerId:stickId});
+        this.queued=this.jump=this.run=false;
+        pinch.clear();lookId=lastLook=null;
+        this.look.dx=this.look.dy=this.zoomDelta=0;
+      };
+      stick.addEventListener("lostpointercapture",endStick);
       stick.addEventListener("pointerup", endStick);
       stick.addEventListener("pointercancel", endStick);
       const canvas = document.getElementById("scene");
@@ -368,19 +376,20 @@
       });
       const endLook = (e) => {
         pinch.delete(e.pointerId);
-        if (e.pointerId === lookId) { lookId = null; lastLook = null; }
+        if(pinch.size===1)[lookId,lastLook]=pinch.entries().next().value;
+        else if(!pinch.size)lookId=lastLook=null;
       };
       canvas.addEventListener("pointerup", endLook);
       canvas.addEventListener("pointercancel", endLook);
       const bind = (id, key) => {
         const el = document.getElementById(id);
-        el.addEventListener("pointerdown", (e) => { e.preventDefault(); this[key] = true; });
+        el.addEventListener("pointerdown", (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); if(key==="jump")this.queued=true; this[key] = true; });
         el.addEventListener("pointerup", () => { this[key] = false; });
         el.addEventListener("pointercancel", () => { this[key] = false; });
         el.addEventListener("pointerleave", () => { this[key] = false; });
       };
       bind("btnJump", "jump");
-      bind("btnAct", "act");
+
       bind("btnRun", "run");
     },
   };

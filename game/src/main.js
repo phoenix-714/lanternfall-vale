@@ -125,7 +125,17 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
   LV.Touch.init();
-  let touchActWas = false;
+  const mobile=document.body.classList.contains("touch");
+  $("openMap").onclick=()=>toggleAtlas(true);
+  $("openPause").onclick=()=>togglePause(true);
+  $("btnAct").onpointerdown=e=>{e.preventDefault();interact();};
+  function clearInput(){
+    for(const key in keys)keys[key]=false;
+    dragging=false; lastMouse=null;
+    LV.Touch.reset();
+  }
+  window.addEventListener("blur",clearInput);
+  window.addEventListener("orientationchange",clearInput);
 
   // ---------- Language + HUD ----------
   function T() { return LV.STR[state.lang]; }
@@ -151,6 +161,12 @@
 
   function refreshText() {
     const t = T();
+    const zh=state.lang==="zh";
+    $("openMap").textContent=zh?"地图":"Map";
+    $("openPause").textContent=zh?"暂停":"Pause";
+    $("btnRun").textContent=zh?"跑":"Run";
+    $("btnJump").textContent=zh?"跳跃":"Jump";
+    $("btnAct").textContent=zh?"互动":"Act";
     $("gameTitle").textContent = t.title;
     $("gameSub").textContent = t.sub;
     $("btnStart").textContent = t.start;
@@ -187,7 +203,7 @@
     } else if (!state.delivered && starCount() < 12) text = t.questStar(12 - starCount());
     else if (!state.delivered) text = t.questTree;
     else text = t.questFree;
-    $("questText").textContent = text;
+    $("questText").textContent = mobile ? text.replace("按 E","点「互动」").replace("press E","tap Act") : text;
     $("litCount").textContent = litCount();
     $("starCount").textContent = starCount();
     $("letterCount").textContent = litCount();
@@ -263,6 +279,7 @@
     $("letterTitle").textContent = title;
     $("letterBody").textContent = body;
     $("letterOverlay").style.display = "flex";
+    clearInput();
     paused = true;
   }
 
@@ -319,6 +336,7 @@
     const el = $("atlasOverlay");
     const show = force !== undefined ? force : el.style.display !== "flex";
     el.style.display = show ? "flex" : "none";
+    if(show)clearInput();
     paused = show;
     if (show) {
       state.pos = { x: player.pos.x, z: player.pos.z };
@@ -329,6 +347,7 @@
     const el = $("pauseOverlay");
     const show = force !== undefined ? force : el.style.display !== "flex";
     el.style.display = show ? "flex" : "none";
+    if(show)clearInput();
     paused = show;
     if (show) refreshText();
   }
@@ -436,7 +455,7 @@
     player.swimming = inWater;
     const speed = (player.swimming ? 5.2 : run ? 13.5 : 8.2) * Math.min(1, len);
     if (moving) {
-      const ang = Math.atan2(ix, -iz) + cam.yaw + Math.PI;
+      const ang = Math.atan2(-ix, -iz) + cam.yaw + Math.PI;
       let diff = ang - player.heading;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
@@ -460,7 +479,8 @@
       * Math.min(1, dt * 8);
     // Gravity, jumping, swimming buoyancy.
     const floorY = player.swimming ? LV.WATER_Y - 0.35 : groundH;
-    const jump = keys.Space || LV.Touch.jump;
+    const jump = keys.Space || LV.Touch.jump || LV.Touch.queued;
+    LV.Touch.queued=false;
     if (jump && player.grounded && !player.swimming) {
       player.velY = 8.6;
       player.grounded = false;
@@ -618,10 +638,13 @@
       i === idx ? '<span class="mark">' + d + "</span>" : d).join(" · ");
     if (target) {
       const dist = Math.round(Math.hypot(target.x - player.pos.x, target.z - player.pos.z));
-      compass += "　✦ " + dist + "m";
+      const turn=Math.atan2(target.x-player.pos.x,player.pos.z-target.z)+cam.yaw;
+      const arrow="↑↗→↘↓↙←↖"[(Math.round(turn*4/Math.PI)%8+8)%8];
+      compass=(mobile?"":compass+"　")+arrow+" "+dist+"m";
     }
-    $("compass").innerHTML = compass;
+    $("compass").innerHTML = !target&&mobile?"✦":compass;
     const near = playing ? nearestInteractable() : null;
+    $("btnAct").classList.toggle("ready",!!near);
     const prompt = $("prompt");
     if (near && !paused) {
       const t = T();
@@ -629,7 +652,7 @@
         : near.kind === "read" ? t.promptRead
         : near.kind === "branch" ? t.promptBranch
         : near.kind === "deliver" ? t.promptDeliver : t.promptTalk;
-      prompt.innerHTML = "<b>E</b> " + label;
+      prompt.innerHTML = (mobile?"":"<b>E</b> ") + label;
       prompt.style.display = "block";
     } else {
       prompt.style.display = "none";
@@ -649,8 +672,7 @@
     elapsed += dt;
     if (playing && !paused) {
       stepPlayer(dt);
-      if (LV.Touch.act && !touchActWas) interact();
-      touchActWas = LV.Touch.act;
+
       saveTimer += dt;
       if (saveTimer > 12) { saveTimer = 0; persist(); }
     }
