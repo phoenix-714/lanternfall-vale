@@ -99,25 +99,51 @@ const Vale = (() => {
     const geo = new THREE.SphereGeometry(900, 24, 16);
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: {},
+      uniforms: {time:{value:0}, night:{value:0}, aurora:{value:0}},
       vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: [
-        'varying vec3 vP;',
-        'void main(){',
-        '  float t = clamp(normalize(vP).y, -0.12, 1.0);',
-        '  vec3 horizon = vec3(1.0, 0.79, 0.63);',
-        '  vec3 mid     = vec3(0.59, 0.54, 0.78);',
-        '  vec3 zenith  = vec3(0.12, 0.19, 0.42);',
-        '  vec3 col = mix(horizon, mid, smoothstep(0.0, 0.28, t));',
-        '  col = mix(col, zenith, smoothstep(0.24, 0.85, t));',
-        '  vec3 sunDir = normalize(vec3(-0.62, 0.10, 0.45));',
-        '  float glow = pow(max(dot(normalize(vP), sunDir), 0.0), 18.0);',
-        '  col += vec3(1.0, 0.52, 0.22) * glow * 0.85;',
-        '  gl_FragColor = vec4(col, 1.0);',
-        '}',
-      ].join('\n'),
+      fragmentShader: `
+        varying vec3 vP;
+        uniform float time, night, aurora;
+        float hashSky(vec2 p){
+          vec3 q=fract(p.xyx*vec3(.1031,.1071,.0973));
+          q+=dot(q,q.yzx+33.33);
+          return fract((q.x+q.y)*q.z);
+        }
+        float wisps(vec2 p){
+          vec2 cell=floor(p), u=fract(p);
+          u=u*u*(3.-2.*u);
+          return mix(mix(hashSky(cell),hashSky(cell+vec2(1,0)),u.x),
+            mix(hashSky(cell+vec2(0,1)),hashSky(cell+vec2(1,1)),u.x),u.y);
+        }
+        void main(){
+          vec3 dir=normalize(vP);
+          float t=dir.y;
+          vec3 horizon=mix(vec3(1.,.79,.63),vec3(.78,.52,.69),night);
+          vec3 mid=mix(vec3(.59,.54,.78),vec3(.29,.31,.61),night);
+          vec3 zenith=mix(vec3(.12,.19,.42),vec3(.035,.07,.23),night);
+          vec3 col=mix(horizon,mid,smoothstep(.0,.31,t));
+          col=mix(col,zenith,smoothstep(.24,.85,t));
+          vec3 sunDir=normalize(vec3(-.62,.12-.15*night,.45));
+          float alignSun=max(dot(dir,sunDir),0.);
+          col+=vec3(.57,.33,.16)*pow(alignSun,15.)*(1.-.72*night);
+          col=mix(col,vec3(1.,.97,.82),smoothstep(.9978,.9983,alignSun));
+          if(t>.035){
+            vec2 p=dir.xz/(t+.08)*vec2(1.25,2.6)+vec2(time*.012,0.);
+            float haze=.62*wisps(p)+.28*wisps(2.3*p)+.10*wisps(5.*p);
+            float clouds=smoothstep(.53,.74,haze)*smoothstep(.035,.18,t)*(1.-smoothstep(.36,.65,t));
+            col=mix(col,mix(vec3(1.,.85,.78),vec3(.56,.52,.76),night),clouds*.66);
+            float u=dir.x*4.+dir.z*5.;
+            float band=t-.29-.055*sin(u+time*.16)-.036*sin(2.3*u-time*.22);
+            float silk=smoothstep(-.022,.02,band)*exp(-max(band,0.)*9.);
+            col+=vec3(.20,.77,.63)*silk*aurora*(.47+.35*wisps(vec2(u*8.,time*.25)));
+          }
+          gl_FragColor=vec4(col,1.);
+        }`,
     });
-    scene.add(new THREE.Mesh(geo, mat));
+    const sky=new THREE.Mesh(geo,mat);
+    sky.name='sky';
+    sky.renderOrder=100;
+    scene.add(sky);
 
     // early stars overhead
     const n = 700, pos = new Float32Array(n * 3);
@@ -129,18 +155,21 @@ const Vale = (() => {
     }
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    scene.add(new THREE.Points(sg, new THREE.PointsMaterial({
-      color: 0xdfe6ff, size: 2.1, sizeAttenuation: false, transparent: true, opacity: 0.8, fog: false,
-    })));
-
-    // low sun disc
-    const sun = new THREE.Mesh(
-      new THREE.CircleGeometry(46, 32),
-      new THREE.MeshBasicMaterial({ color: 0xffb066, fog: false }),
-    );
-    sun.position.set(-520, 84, 378);
-    sun.lookAt(0, 30, 0);
-    scene.add(sun);
+    const stars=new THREE.Points(sg,new THREE.PointsMaterial({
+      color:0xdfe6ff,size:1.45,sizeAttenuation:false,transparent:true,opacity:.42,fog:false
+    }));
+    scene.add(stars);
+    return (camera,t,dt,lit,delivered,instant)=>{
+      sky.position.copy(camera.position);
+      stars.position.copy(camera.position);
+      const u=mat.uniforms;
+      const k=instant?1:1-Math.exp(-dt*.6);
+      u.time.value=t;
+      u.night.value+=(lit/5-u.night.value)*k;
+      u.aurora.value+=((delivered?1:0)-u.aurora.value)*k;
+      stars.material.opacity=.42+.55*u.night.value;
+      return u.night.value;
+    };
   }
 
   function buildTerrain(scene) {

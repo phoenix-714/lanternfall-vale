@@ -61,6 +61,8 @@
   key('KeyE');key('KeyE',false);framesN(210);
   if(!document.querySelector('#target').textContent.includes('restored'))throw Error('delivery');
   if(!world.children.some(o=>o.isInstancedMesh && o.visible && o.count===48))throw Error('lanterns');
+  const sky=world.getObjectByName('sky').material.uniforms;
+  if(sky.aurora.value<.98 || sky.night.value<.98)throw Error('aurora');
   renderer.render=drawFrame;tick();
   return document.querySelector('#target').textContent;
 }

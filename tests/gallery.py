@@ -5,7 +5,8 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as w:
     browser=w.chromium.launch(executable_path=os.getenv('CHROME'),args=['--enable-unsafe-swiftshader'])
     page=browser.new_page(offline=True,viewport={'width':960,'height':540})
-    errors=[]
+    errors = []
+    page.on('console',lambda m: errors.append(m.text) if m.type=='error' else None)
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.add_init_script('window.requestAnimationFrame=()=>1')
     out=Path('playtest')

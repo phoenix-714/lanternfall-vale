@@ -6,6 +6,7 @@ with sync_playwright() as w:
     browser = w.chromium.launch(executable_path=os.getenv('CHROME'), args=['--enable-unsafe-swiftshader'])
     page = browser.new_page(locale="en-US",offline=True, viewport={'width': 640, 'height': 400})
     errors = []
+    page.on('console',lambda m: errors.append(m.text) if m.type=='error' else None)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.add_init_script('window.requestAnimationFrame = cb => { window.tick = cb; return 1 }')
     page.goto(Path('game/index.html').resolve().as_uri(), timeout=120000)

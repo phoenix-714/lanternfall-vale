@@ -34,7 +34,8 @@
   fill.position.set(180, 140, -160);
   scene.add(fill);
 
-  Vale.buildSky(scene);
+  const updateSky=Vale.buildSky(scene);
+  const peachFog=new THREE.Color(0xc2acbf),violetFog=new THREE.Color(0x897eae);
   const water = Vale.buildTerrain(scene);
   const flow=Brook.build(scene);
   Vale.buildForest(scene);
@@ -676,6 +677,10 @@
     mapTick += dt;
     if (mapTick > 0.12) { mapTick = 0; drawMinimap(); }
 
+    const night=updateSky(camera,t,dt,litCount,delivered,!!shot);
+    sun.intensity=1.7-.76*night;
+    fill.intensity=.5+.29*night;
+    scene.fog.color.copy(peachFog).lerp(violetFog,night);
     renderer.render(scene, camera);
     titlePainted=true;
   }
