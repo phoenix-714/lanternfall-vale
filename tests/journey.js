@@ -44,11 +44,18 @@
   if(Math.abs(pos.y-Brook.level(pos.z)+.24)>.06)throw Error('wading');
   const stars=world.children.filter(o=>o.geometry?.type==='OctahedronGeometry' && o.geometry.parameters.radius===.42);
   if(stars.length!==30) throw Error('star count '+stars.length);
+  key('KeyB');key('KeyB',false);
+  if(!document.querySelector('#letters p').textContent.includes('Light this'))throw Error('sealed');
+  key('Escape');key('Escape',false);
   for(const i of Vale.ROUTE_ORDER.slice(1)){
     const t=Vale.TOWERS[i];
     walk(t.x,t.z,7);
     if(document.querySelector('#prompt').style.display!=='block')throw Error('prompt');
     key('KeyE');key('KeyE',false);framesN(4);
+    key('KeyB');key('KeyB',false);
+    if(+document.querySelector('#letters [aria-pressed=true]').value!==i ||
+      document.querySelector('#letters p').textContent.length<60)throw Error('letter '+i);
+    document.querySelector('#fold').click();
   }
   if(document.querySelectorAll('#towers .lit').length!==5)throw Error('towers');
   for(const m of stars.reverse()) if(m.visible){

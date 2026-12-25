@@ -73,6 +73,14 @@
     for(const code in keys) keys[code]=false;
   }
   addEventListener('keydown', e => {
+    if (started && !e.repeat && letters.visible() && ['KeyB','Escape'].includes(e.code)) {
+      closeLetters();
+      return;
+    }
+    if (started && !paused && !e.repeat && e.code==='KeyB') {
+      openLetters();
+      return;
+    }
     if (started && !paused && e.code==='KeyP' && !e.repeat) {
       document.body.classList.toggle('photo');
       return;
@@ -126,6 +134,18 @@
   });
 
   const titleEl = document.getElementById('title');
+  const letters=createLetters(towers,tr,towerName);
+  function openLetters() {
+    setPaused(true);
+    pauseMenu.hidden=true;
+    letters.open();
+  }
+  function closeLetters() {
+    letters.close();
+    setPaused(false);
+  }
+  document.querySelector('#fold').onclick=closeLetters;
+  document.querySelector('#read').onclick=openLetters;
   const saveKey = 'lanternfall.vale.journey.v1';
   const pauseMenu = document.getElementById('pause');
   const saveInfo = document.getElementById('save-info');
@@ -163,6 +183,7 @@
       ['.cap','M · VALE MAP','M · 山谷地图'],
       ['#pause h2','Rest by the lantern','在灯火旁歇一歇'],
       ['#resume','Resume · Esc','继续旅程 · Esc'],
+      ['#read','Letters · B','山谷来信 · B'],
       ['#home','Return to village','返回村庄'],
       ['#photo','Hide HUD · P','隐藏界面 · P'],
       ['#camera-keys','I J K L · Camera   /   R · Recenter   /   − + · Zoom','I J K L 旋转视角 · R 回正 · − + 缩放'],
@@ -364,6 +385,7 @@
 
   function ignite(t) {
     t.lit = true;
+    letters.remember(towers.indexOf(t));
     t.lampMat.color.set(0xffd98a);
     t.beam.visible = true;
     litCount += 1;
@@ -389,7 +411,7 @@
       document.querySelector(".task").textContent = tr('All five towers shine. Explore freely.','五座灯塔已点亮，自由探索吧。');
       toast(tr('✦ The vale is lit ✦  ' + mins + ' min · ' + starCount + ' starfire','✦ 山谷重明 · '+mins+' 分钟 · '+starCount+' 颗星火'));
     } else {
-      toast(towerName(t.spot)+tr(' is lit · ','已点亮 · ')+litCount+' / 5');
+      toast(towerName(t.spot)+tr(' is lit · ','已点亮 · ')+litCount+' / 5'+tr(' · B Read',' · B 读信'));
     }
   }
 

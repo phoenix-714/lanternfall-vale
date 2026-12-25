@@ -72,6 +72,18 @@
   #atlas button.selected {color:#fff5bf;background:#554356;border-color:#ffdb8c}
   #atlas button:hover {background:#514569}
   #atlas .done {color:#ffd674}
+  #letters {position:fixed;inset:0;display:grid;place-items:center;background:#141531c9;z-index:15}
+  #letters[hidden] {display:none}
+  #letters article {background:linear-gradient(140deg,#fff1d2,#eedabf);color:#493547;border-radius:18px;box-shadow:0 20px 48px #16173099;width:min(78vw,620px);padding:clamp(15px,4vh,36px);max-height:82vh;overflow:auto}
+  #letters h3 {letter-spacing:.14em;color:#98533e;margin-top:0}
+  #letters h2 {font-size:clamp(17px,3vh,25px)}
+  #letters p {line-height:1.9;font-size:clamp(14px,2.3vh,18px);min-height:6em}
+  #letters nav {display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid #ae8666;padding-bottom:12px}
+  #letters button {font:inherit;font-size:14px;background:transparent;border:1px solid #a6745f;border-radius:8px;color:#764631;padding:6px 10px;cursor:pointer}
+  #letters button[aria-pressed=true], #letters #fold {background:#914738;color:#fff5df}
+  #pause {align-content:safe center}
+  #pause h2 {margin:0}
+  @media(max-height:500px){#pause button{padding:5px 10px}}
 </style>
 </head>
 <body>
@@ -105,11 +117,15 @@
   <canvas id="map-sheet" width="784" height="784"></canvas>
   <nav id="places"></nav>
 </div>
+<div id="letters" role="dialog" aria-modal="true" aria-labelledby="letter-title" hidden>
+  <article><h3 id="letter-title"></h3><nav></nav><h2></h2><p></p><button id="fold"></button></article>
+</div>
 <div id="pause" role="dialog" aria-modal="true" aria-label="Paused" hidden>
   <h2>Rest by the lantern</h2>
   <div id="progress"></div>
   <small id="camera-keys"></small>
   <button id="resume">Resume · Esc</button>
+  <button id="read">Letters · B</button>
   <button id="home">Return to village</button>
   <button id="photo">Hide HUD · P</button>
   <button id="quality">Graphics · Full</button>
@@ -119,6 +135,7 @@
 <script src="./src/world.js"></script>
 <script src="./src/character.js"></script>
 <script src="./src/atmosphere.js"></script>
+<script src="./src/letters.js"></script>
 <script src="./src/main.js"></script>
 </body>
 </html>
