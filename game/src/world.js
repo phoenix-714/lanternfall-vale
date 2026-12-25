@@ -61,11 +61,21 @@ const Vale = (() => {
 
   const flatSpots = [
     { ...VILLAGE, r:84, h: 4.4 },
-    { ...GREAT_TREE, h: 6.2 },
+    { ...GREAT_TREE, r: 39, h: 6.2 },
     ...TOWERS.map(t => ({ x: t.x, z: t.z, r: 17, h: Math.max(4.6, rawHeight(t.x, t.z)) })),
   ];
 
+  const seg = 150;
+  let heights = null;
   function heightAt(x, z) {
+    // Match PlaneGeometry's two triangles exactly, including steep banks.
+    if (heights && Math.abs(x)<SIZE/2 && Math.abs(z)<SIZE/2) {
+      const u=(x/SIZE+.5)*seg,v=(z/SIZE+.5)*seg;
+      const col=Math.floor(u),row=Math.floor(v),i=row*(seg+1)+col;
+      const a=u-col,b=v-row;
+      if (a+b<=1) return heights[i]*(1-a-b)+heights[i+1]*a+heights[i+seg+1]*b;
+      return heights[i+seg+2]*(a+b-1)+heights[i+1]*(1-b)+heights[i+seg+1]*(1-a);
+    }
     let h = rawHeight(x, z);
     for (const s of flatSpots) h = flatten(h, x, z, s, s.h);
     return h;
@@ -134,7 +144,7 @@ const Vale = (() => {
   }
 
   function buildTerrain(scene) {
-    const seg = 150;
+    const sampled = new Float32Array((seg+1)**2);
     const geo = new THREE.PlaneGeometry(SIZE, SIZE, seg, seg);
     geo.rotateX(-Math.PI / 2);
     const p = geo.attributes.position;
@@ -146,7 +156,7 @@ const Vale = (() => {
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i);
       const h = heightAt(x, z);
-      p.setY(i, h);
+      p.setY(i, h); sampled[i]=h;
       const slope = Math.abs(heightAt(x + 2.4, z) - h) + Math.abs(heightAt(x, z + 2.4) - h);
       if (h < WATER_Y + 0.25) tmp.copy(cDeep).lerp(cSand, Math.max(0, (h - WATER_Y + 1.6) / 1.85));
       else if (h < 2.1) tmp.copy(cSand);
@@ -157,6 +167,7 @@ const Vale = (() => {
       const shade = 0.92 + hash2(Math.round(x), Math.round(z)) * 0.16;
       colors[i * 3] = tmp.r * shade; colors[i * 3 + 1] = tmp.g * shade; colors[i * 3 + 2] = tmp.b * shade;
     }
+    heights=sampled;
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
     const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));

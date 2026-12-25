@@ -3,6 +3,15 @@ const THREE = require('../game/vendor/three.min.js');
 const source = require('fs').readFileSync('game/src/world.js','utf8');
 const V = require('vm').runInNewContext(source+'; Vale',{THREE});
 const scene = new THREE.Scene();
+const water=V.buildTerrain(scene);
+const ground=scene.children[0];
+const ray=new THREE.Raycaster();
+for(let i=0;i<80;i++){
+  const x=Math.sin(i*2.51)*177,z=Math.cos(i*1.76)*189;
+  ray.set(new THREE.Vector3(x,120,z),new THREE.Vector3(0,-1,0));
+  const hit=ray.intersectObject(ground)[0];
+  if(!hit || Math.abs(hit.point.y-V.heightAt(x,z))>.001)throw Error('terrain mismatch '+i);
+}
 V.buildVillage(scene);
 V.buildForest(scene);
 V.buildGreatTree(scene);

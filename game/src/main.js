@@ -249,6 +249,8 @@
   function tryLightTower() {
     if (finished && !delivered && starCount>=12 && treeDistance()<12) {
       delivered=true;
+      camYaw=Math.atan2(player.pos.x-Vale.GREAT_TREE.x,player.pos.z-Vale.GREAT_TREE.z);
+      camPitch=.09;camDist=18;
       toast('✉ The last letter flies home · Lanterns rise');
       checkpoint();drawMinimap();
       return;
@@ -392,6 +394,23 @@
 
   const focus = new THREE.Vector3(), probe = new THREE.Vector3();
   let boom = camDist;
+  // Static obstacles are indexed once. Query a small neighborhood while walking.
+  const cells=new Map(), stride=100;
+  const bucket=n=>Math.floor(n/12);
+  for (const o of Vale.solids) {
+    const id=bucket(o.x)+bucket(o.z)*stride;
+    if(!cells.has(id))cells.set(id,[]);
+    cells.get(id).push(o);
+  }
+  const nearby=[];
+  function gather(pos,range) {
+    nearby.length=0;
+    for(let x=bucket(pos.x-range);x<=bucket(pos.x+range);x++)
+      for(let z=bucket(pos.z-range);z<=bucket(pos.z+range);z++){
+        const items=cells.get(x+z*stride);
+        if(items) nearby.push(...items);
+      }
+  }
   function step() {
     requestAnimationFrame(step);
     if(paused) return;
@@ -421,10 +440,11 @@
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       player.heading += diff * Math.min(1, dt * 11);
+      gather(player.pos,9);
       for (let i = 0; i < 2; i++) {
         player.pos.x += wx * speed * dt / 2;
         player.pos.z += wz * speed * dt / 2;
-        for (const solid of Vale.solids) separate(player.pos, solid, .62, false);
+        for (const solid of nearby) separate(player.pos, solid, .62, false);
       }
       const bound = Vale.SIZE * 0.47;
       player.pos.x = Math.max(-bound, Math.min(bound, player.pos.x));
@@ -499,8 +519,7 @@
     const by = Math.sin(camPitch);
     let limit = camDist;
     if (!shot) {
-      const nearby = Vale.solids.filter(o => Math.abs(o.x-focus.x) < camDist+8 &&
-        Math.abs(o.z-focus.z) < camDist+8 && o.top > focus.y-.3);
+      gather(focus,camDist+7);
       for (let d = .25; d <= camDist; d += .25) {
         probe.set(focus.x + bx*d, focus.y + by*d, focus.z + bz*d);
         if (probe.y < Vale.heightAt(probe.x,probe.z)+.4 ||
@@ -512,8 +531,11 @@
     }
     // Retract immediately, ease back out when the path clears.
     boom = Math.min(limit, boom + (limit-boom) * (1-Math.exp(-8*dt)));
-    camera.position.set(focus.x + bx*boom, focus.y + by*boom, focus.z + bz*boom);
-    courier.root.visible = boom > 1.3;
+    // Keep the courier framed at a wall by trading horizontal space for height.
+    const lift=shot ? 0 : Math.max(0,1-boom/6);
+    camera.position.set(focus.x + bx*boom, focus.y + by*boom+lift*5, focus.z + bz*boom);
+    focus.y-=lift*1.35;
+    courier.root.visible = true;
     camera.lookAt(focus);
 
     mapTick += dt;
