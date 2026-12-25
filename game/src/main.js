@@ -47,7 +47,7 @@
     velY: 0, heading: Math.PI, grounded: true, speedNorm: 0,
   };
   player.pos.y = Vale.heightAt(player.pos.x, player.pos.z);
-  let camYaw = 0.35, camPitch = 0.34, camDist = 13.5;
+  let camYaw = 0.35, camPitch = 0.19, camDist = 13.5;
   let started = false, litCount = 0, starCount = 0, finished = false;
   let elapsed = 0;
 
@@ -154,7 +154,7 @@
       mapCtx.fillStyle = '#2c4a7d';
       mapCtx.fillRect(0, 0, S, S);
       // island silhouette from the height field
-      const cell = 7;
+      const cell = 2;
       for (let gy = 0; gy < S / cell; gy++) {
         for (let gx = 0; gx < S / cell; gx++) {
           const x = (gx * cell / S - 0.5) * Vale.SIZE;
@@ -361,7 +361,7 @@
     fireflies.rotation.y = t * 0.004;
 
     // camera: orbit behind the courier, kept above the terrain
-    focus.copy(player.pos); focus.y += 2.1;
+    focus.copy(player.pos); focus.y += 2.65;
     const bx = Math.sin(camYaw) * Math.cos(camPitch);
     const bz = Math.cos(camYaw) * Math.cos(camPitch);
     const by = Math.sin(camPitch);

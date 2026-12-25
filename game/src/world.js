@@ -213,13 +213,34 @@ const Vale = (() => {
     walls.position.y = 1.8;
     const roof = new THREE.Mesh(
       new THREE.ConeGeometry(4.6, 2.6, 4),
-      new THREE.MeshLambertMaterial({ color: 0x8a4638 }),
+      new THREE.MeshLambertMaterial({ color: 0x985347 }),
     );
     roof.position.y = 4.9; roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 0.86);
     g.add(walls, roof);
+    const trim = new THREE.MeshLambertMaterial({color:0x754637});
+    const parts = [];
+    function timber(x,y,z,w,h,d) {
+      parts.push(new THREE.Matrix4().makeScale(w,h,d).setPosition(x,y,z));
+    }
+    timber(0,3.57,0,6.52,.21,5.65);
+    timber(0,.55,0,6.15,.34,5.15);
+    timber(1.68,4.9,-.65,.75,2.5,.78);
+    timber(1.68,6.17,-.65,1,.24,1);
+    for (const sign of [-1,1]) {
+      timber(sign*2.94,1.8,2.49,.19,3.6,.2);
+      timber(sign*.61,1.1,2.54,.14,2.2,.14);
+      timber(sign*1.7,1.9,2.56,.08,1.05,.09);
+      timber(sign*1.7,1.9,2.56,.86,.08,.09);
+      timber(sign*1.7,1.34,2.56,1.12,.13,.35);
+      timber(sign*1.7,2.48,2.56,1.12,.13,.28);
+    }
+    timber(0,2.16,2.56,1.53,.14,.42);
+    const beams=new THREE.InstancedMesh(new THREE.BoxGeometry(),trim,parts.length);
+    parts.forEach((m,i)=>beams.setMatrixAt(i,m));
+    g.add(beams);
     const winMat = new THREE.MeshBasicMaterial({ color: 0xffc46e });
-    [[-1.7, 1.9, 2.53], [1.7, 1.9, 2.53], [0, 2.6, 2.53]].forEach(([wx, wy, wz]) => {
-      const win = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.05), winMat);
+    [[-1.7, 1.9, 2.53], [1.7, 1.9, 2.53], [0, 2.86, 2.53]].forEach(([wx, wy, wz]) => {
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(.85, wx ? 1.05 : .56), winMat);
       win.position.set(wx, wy, wz);
       g.add(win);
     });
@@ -240,14 +261,35 @@ const Vale = (() => {
       const a = (i / ring) * Math.PI * 2 + 0.22;
       const r = 17 + (i % 3) * 5.5;
       const x = VILLAGE.x + Math.cos(a) * r, z = VILLAGE.z + Math.sin(a) * r * 0.88;
-      scene.add(house(x, z, -a + Math.PI / 2 + (hash2(i, 31) - 0.5) * 0.5, 0.9 + hash2(i, 32) * 0.45, palette[i % palette.length]));
+      scene.add(house(x, z, -a - Math.PI / 2 + (hash2(i, 31) - 0.5) * 0.5, 0.9 + hash2(i, 32) * 0.45, palette[i % palette.length]));
     }
     // plaza well + banner poles
     const well = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.9, 1.1, 10),
       new THREE.MeshLambertMaterial({ color: 0x8d8aa0 }));
     well.position.set(VILLAGE.x, heightAt(VILLAGE.x, VILLAGE.z) + 0.55, VILLAGE.z);
-    pillar(VILLAGE.x, VILLAGE.z, 1.9, 1.1);
+    pillar(VILLAGE.x, VILLAGE.z, 1.9, 3.6);
     scene.add(well);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.6,.23,6,12),
+      new THREE.MeshLambertMaterial({color:0xc8b9ac}));
+    rim.rotation.x = Math.PI/2;
+    rim.position.y = .56;
+    well.add(rim);
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(1.45,12),
+      new THREE.MeshPhongMaterial({color:0x407e91,shininess:50}));
+    pool.rotation.x=-Math.PI/2;pool.position.y=.57;
+    well.add(pool);
+    const wood=new THREE.MeshLambertMaterial({color:0x764737});
+    for(const side of [-1,1]){
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(.22,2.4,.24),wood);
+      leg.position.set(side*1.6,1.6,0);
+      well.add(leg);
+    }
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(3.9,.2,.28),wood);
+    rail.position.y=2.82; well.add(rail);
+    const charm=new THREE.Mesh(new THREE.OctahedronGeometry(.34),
+      new THREE.MeshBasicMaterial({color:0xffd786}));
+    charm.position.y=2.35;
+    well.add(charm);
     const plazaLight = new THREE.PointLight(0xffb066, 1.15, 46, 1.6);
     plazaLight.position.set(VILLAGE.x, heightAt(VILLAGE.x, VILLAGE.z) + 6, VILLAGE.z);
     scene.add(plazaLight);
@@ -352,6 +394,26 @@ const Vale = (() => {
       stones.setMatrixAt(i, m);
     });
     scene.add(stones);
+    // Wildflowers along the route, all in two draws.
+    const countBells=1200;
+    const stems = new THREE.InstancedMesh(new THREE.ConeGeometry(.055,.46,3),
+      new THREE.MeshLambertMaterial({color:0x50875d}),countBells);
+    const petals = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.1),
+      new THREE.MeshLambertMaterial(),countBells);
+    let n=0;
+    for(let i=0;i<countBells;i++){
+      const p=pts[Math.floor(hash2(i,63)*pts.length)];
+      const a=hash2(i,64)*Math.PI*2,r=2+hash2(i,65)*11;
+      const x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r,y=heightAt(x,z);
+      if(y<1.6 || y>24 || Math.hypot(x,z-VILLAGE.z)<4)continue;
+      const k=.55+hash2(i,66)*.95;
+      m.makeScale(k,k,k);m.setPosition(x,y+k*.17,z);stems.setMatrixAt(n,m);
+      m.setPosition(x,y+k*.38,z);petals.setMatrixAt(n,m);
+      petals.setColorAt(n,new THREE.Color([0xffdb9e,0xfffaf0,0xf9c4bd,0xdbc9ff][i%4]));
+      n++;
+    }
+    petals.count=stems.count=n;
+    scene.add(stems,petals);
     // lantern poles every so often beside the path
     const poleG = new THREE.CylinderGeometry(0.09, 0.12, 3.1, 6);
     const poleM = new THREE.MeshLambertMaterial({ color: 0x4a3a2c });

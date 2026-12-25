@@ -64,6 +64,16 @@ function buildCourier() {
     stripe.rotation.y = side * 0.7;
     head.add(stripe);
   });
+  // Three curved tabby marks  silhouette the courier from behind.
+  const ginger = new THREE.MeshLambertMaterial({color:0xb95824});
+  for (const side of [-1,0,1]) {
+    const mark = new THREE.Mesh(new THREE.SphereGeometry(1,10,8),ginger);
+    mark.scale.set(.053,.16,.038);
+    mark.position.set(.148*side,.19,-.398+.025*Math.abs(side));
+    mark.rotation.x=.48;
+    mark.rotation.z=-side*.18;
+    head.add(mark);
+  }
   body.add(head);
 
   // red scarf: neck ring + a fluttering tail behind
@@ -72,7 +82,7 @@ function buildCourier() {
   ring.position.y = 1.52;
   body.add(ring);
   const scarfTail = new THREE.Group();
-  scarfTail.position.set(0.16, 1.5, -0.3);
+  scarfTail.position.set(-.31, 1.54, -.42);
   const tailCloth = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.78, 0.05), scarfMat);
   tailCloth.position.y = -0.36;
   scarfTail.add(tailCloth);
@@ -177,8 +187,8 @@ function buildCourier() {
       body.rotation.x *= 0.9;
     }
     head.rotation.y = Math.sin(t * 0.4) * 0.07 * (speedNorm < 0.05 ? 1 : 0.25);
-    scarfTail.rotation.x = 0.35 + speedNorm * 0.85 + Math.sin(t * 5.1) * (0.08 + speedNorm * 0.16);
-    scarfTail.rotation.z = Math.sin(t * 3.7) * 0.12;
+    scarfTail.rotation.x = 0.78 + speedNorm * 0.65 + Math.sin(t * 5.1) * (0.08 + speedNorm * 0.16);
+    scarfTail.rotation.z = -.52 + Math.sin(t * 3.7) * 0.12;
     tailSegs.forEach((seg, i) => {
       seg.rotation.z = Math.sin(t * 2.2 - i * 0.8) * (0.16 + speedNorm * 0.1);
     });
