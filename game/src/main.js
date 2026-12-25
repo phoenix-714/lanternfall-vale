@@ -15,11 +15,11 @@
   renderer.toneMappingExposure = 1.38;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x6b5484, 140, 620);
+  scene.fog = new THREE.Fog(0xc2acbf, 65, 395);
   const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 2000);
 
   // dusk lighting: violet sky bounce, low warm sun
-  scene.add(new THREE.HemisphereLight(0xa894d8, 0x4a5a42, 1.25));
+  scene.add(new THREE.HemisphereLight(0xe6deff, 0x8c796b, 1.45));
   const sun = new THREE.DirectionalLight(0xffa866, 1.7);
   sun.position.set(-260, 90, 190);
   scene.add(sun);
@@ -31,7 +31,7 @@
   const water = Vale.buildTerrain(scene);
   Vale.buildForest(scene);
   Vale.buildVillage(scene);
-  Vale.buildGreatTree(scene);
+  const tree = Vale.buildGreatTree(scene);
   const towers = Vale.TOWERS.map((spot, i) => Vale.buildLighthouse(scene, spot, i));
   const routePts = Vale.buildRoute(scene);
   const motes = Vale.buildStarfire(scene);
@@ -39,6 +39,7 @@
 
   const courier = buildCourier();
   scene.add(courier.root);
+  const dusk = Dusk.build(scene,courier,towers,motes,tree);
 
   // --- player state ---------------------------------------------------------
   const player = {
@@ -144,37 +145,45 @@
 
   // --- minimap ---------------------------------------------------------------
   const mapCtx = document.getElementById('minimap').getContext('2d');
+  let atlas;
   function drawMinimap() {
     const S = 196, half = Vale.SIZE / 2;
     const px = x => (x / half * 0.5 + 0.5) * S;
     const pz = z => (z / half * 0.5 + 0.5) * S;
-    mapCtx.fillStyle = '#2c4a7d';
-    mapCtx.fillRect(0, 0, S, S);
-    // island silhouette from the height field
-    const cell = 7;
-    for (let gy = 0; gy < S / cell; gy++) {
-      for (let gx = 0; gx < S / cell; gx++) {
-        const x = (gx * cell / S - 0.5) * Vale.SIZE;
-        const z = (gy * cell / S - 0.5) * Vale.SIZE;
-        const h = Vale.heightAt(x, z);
-        if (h <= Vale.WATER_Y) continue;
-        mapCtx.fillStyle = h > 31 ? '#cfd6ea' : h > 15 ? '#6d8a62' : '#4d7a4a';
-        mapCtx.fillRect(gx * cell, gy * cell, cell, cell);
+    if (!atlas) {
+      mapCtx.fillStyle = '#2c4a7d';
+      mapCtx.fillRect(0, 0, S, S);
+      // island silhouette from the height field
+      const cell = 7;
+      for (let gy = 0; gy < S / cell; gy++) {
+        for (let gx = 0; gx < S / cell; gx++) {
+          const x = (gx * cell / S - 0.5) * Vale.SIZE;
+          const z = (gy * cell / S - 0.5) * Vale.SIZE;
+          const h = Vale.heightAt(x, z);
+          if (h <= Vale.WATER_Y) continue;
+          mapCtx.fillStyle = h > 31 ? '#cfd6ea' : h > 15 ? '#6d8a62' : '#4d7a4a';
+          mapCtx.fillRect(gx * cell, gy * cell, cell, cell);
+        }
       }
+      // route
+      mapCtx.strokeStyle = 'rgba(255,196,110,0.95)';
+      mapCtx.lineWidth = 2;
+      mapCtx.setLineDash([5, 4]);
+      mapCtx.beginPath();
+      routePts.forEach((p, i) => i === 0 ? mapCtx.moveTo(px(p.x), pz(p.z)) : mapCtx.lineTo(px(p.x), pz(p.z)));
+      mapCtx.stroke();
+      mapCtx.setLineDash([]);
+      // village + great tree
+      mapCtx.fillStyle = '#fff1dc';
+      mapCtx.beginPath(); mapCtx.arc(px(Vale.VILLAGE.x), pz(Vale.VILLAGE.z), 3.4, 0, 7); mapCtx.fill();
+      mapCtx.fillStyle = '#7fd08a';
+      mapCtx.beginPath(); mapCtx.arc(px(Vale.GREAT_TREE.x), pz(Vale.GREAT_TREE.z), 3.8, 0, 7); mapCtx.fill();
+      atlas = document.createElement('canvas');
+      atlas.width = atlas.height = S;
+      atlas.getContext('2d').drawImage(mapCtx.canvas,0,0);
+    } else {
+      mapCtx.drawImage(atlas,0,0);
     }
-    // route
-    mapCtx.strokeStyle = 'rgba(255,196,110,0.95)';
-    mapCtx.lineWidth = 2;
-    mapCtx.setLineDash([5, 4]);
-    mapCtx.beginPath();
-    routePts.forEach((p, i) => i === 0 ? mapCtx.moveTo(px(p.x), pz(p.z)) : mapCtx.lineTo(px(p.x), pz(p.z)));
-    mapCtx.stroke();
-    mapCtx.setLineDash([]);
-    // village + great tree
-    mapCtx.fillStyle = '#fff1dc';
-    mapCtx.beginPath(); mapCtx.arc(px(Vale.VILLAGE.x), pz(Vale.VILLAGE.z), 3.4, 0, 7); mapCtx.fill();
-    mapCtx.fillStyle = '#7fd08a';
-    mapCtx.beginPath(); mapCtx.arc(px(Vale.GREAT_TREE.x), pz(Vale.GREAT_TREE.z), 3.8, 0, 7); mapCtx.fill();
     // towers
     towers.forEach(t => {
       mapCtx.fillStyle = t.lit ? '#ffc46e' : '#aab2d8';
@@ -319,13 +328,13 @@
     courier.root.rotation.y = player.heading;
     courier.animate(dt, player.speedNorm, !player.grounded, t);
 
+    probe.copy(player.pos); probe.y += 1.4;
     // starfire motes: bob, spin, collect
     for (const mote of motes) {
       if (mote.taken) continue;
       mote.mesh.rotation.y += dt * 2.4;
       mote.mesh.position.y = mote.base + Math.sin(t * 2.2 + mote.phase) * .25;
-      const d = mote.mesh.position.distanceTo(
-        new THREE.Vector3(player.pos.x, player.pos.y + 1.4, player.pos.z));
+      const d = mote.mesh.position.distanceTo(probe);
       if (started && d < 2.1) {
         mote.taken = true;
         mote.mesh.visible = false;
@@ -345,6 +354,7 @@
       if (tw.beam.visible) tw.beam.material.opacity = 0.13 + Math.sin(t * 1.6 + i) * 0.035;
     });
 
+    dusk(player.pos,groundY,t,dt,starCount,litCount);
     // ambient life
     water.position.y = Vale.WATER_Y + Math.sin(t * 0.7) * 0.045;
     fireflies.material.opacity = 0.6 + Math.sin(t * 1.9) * 0.28;

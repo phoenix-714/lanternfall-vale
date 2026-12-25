@@ -12,6 +12,8 @@ with sync_playwright() as w:
     assert not errors, errors
     page.mouse.click(320,200)
     assert not page.locator('#title').is_visible()
+    if os.getenv("PREVIEW"):
+        page.screenshot(path=os.environ["PREVIEW"],timeout=120000)
     print('offline title passed',flush=True)
     # Capture a real render, then accelerate simulation by skipping GPU work.
     page.evaluate("""() => {

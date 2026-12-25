@@ -1,0 +1,101 @@
+// Hand-shaped layers of fading hills, lantern halos and a meadow of firebells.
+'use strict';
+const Dusk = (() => {
+  function radial() {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 96;
+    const ctx = canvas.getContext('2d');
+    const gradient = ctx.createRadialGradient(48,48,0,48,48,48);
+    for (const [p,a] of [[0,1],[.15,.77],[.4,.33],[.7,.08],[1,0]]) {
+      gradient.addColorStop(p, 'rgba(255,255,255,' + a + ')');
+    }
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0,0,96,96);
+    return new THREE.CanvasTexture(canvas);
+  }
+  const soft = radial();
+  function halo(parent, size, color, y=0) {
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map:soft, color, transparent:true, depthWrite:false,
+      blending:THREE.AdditiveBlending, opacity:.65
+    }));
+    glow.position.y = y;
+    glow.scale.setScalar(size);
+    parent.add(glow);
+    return glow;
+  }
+
+  function horizon(scene) {
+    // Closed ridge strips. A few low passes leave the setting sun unobscured.
+    for (let layer=0; layer<3; layer++) {
+      const pos=[], colors=[], triangles=[];
+      const r=555-layer*113;
+      const top=new THREE.Color([0xe8b3af,0xb79bb1,0x827fa3][layer]);
+      const base=new THREE.Color([0xffcfb3,0xdec0c0,0xb2a5be][layer]);
+      for(let i=0;i<=180;i++){
+        const a=i*Math.PI/90;
+        const h=(.13+.045*Math.sin(5*a+layer)+.037*Math.cos(11*a-layer)
+          +.016*Math.sin(27*a+layer)+.008*Math.sin(53*a))*(1-layer*.24);
+        const y=r*h*(1-.8*Math.pow(Math.max(0,Math.cos(a-2.51)),8));
+        const x=r*Math.cos(a),z=r*Math.sin(a);
+        pos.push(x,-24,z,x,y,z);
+        colors.push(base.r,base.g,base.b,top.r,top.g,top.b);
+        const k=i*2;
+        if(i)triangles.push(k-2,k-1,k,k,k-1,k+1);
+      }
+      const g=new THREE.BufferGeometry();
+      g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+      g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+      g.setIndex(triangles);
+      scene.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({
+        vertexColors:true,side:THREE.DoubleSide,fog:false,toneMapped:false
+      })));
+    }
+  }
+
+  function build(scene, courier, towers, motes, tree) {
+    horizon(scene);
+    const shadow=new THREE.Mesh(new THREE.PlaneGeometry(3.1,2.5),
+      new THREE.MeshBasicMaterial({map:soft,transparent:true,color:0x271b42,opacity:.66,depthWrite:false}));
+    shadow.rotation.x=-Math.PI/2;
+    scene.add(shadow);
+    const lantern=halo(courier.lanternLight,1.35,0xffae49);
+    const beacons=towers.map(o=>halo(o.group,15,0xffb35d,o.topY-o.group.position.y));
+    motes.forEach(o=>halo(o.mesh,3.6,0xffb843));
+    const heart=halo(tree,26,0xffac5d,13);
+    const flowers=new THREE.InstancedMesh(new THREE.OctahedronGeometry(.14),
+      new THREE.MeshBasicMaterial({color:0xffdd94}),420);
+    const m=new THREE.Matrix4();
+    for(let i=0;i<420;i++){
+      const a=i*2.39996,r=4+Math.sqrt(i/420)*17;
+      const x=Math.sin(a)*r+Vale.GREAT_TREE.x,z=Math.cos(a)*r+Vale.GREAT_TREE.z;
+      m.makeScale(.7,1.6,.7);
+      m.setPosition(x,Vale.heightAt(x,z)+.28,z);
+      flowers.setMatrixAt(i,m);
+    }
+    flowers.computeBoundingSphere();
+    scene.add(flowers);
+    const wave=new THREE.Mesh(new THREE.RingGeometry(.93,1,64),
+      new THREE.MeshBasicMaterial({transparent:true,color:0xffda81,depthWrite:false,side:THREE.DoubleSide}));
+    wave.rotation.x=-Math.PI/2; scene.add(wave);
+    let last=0,age=10;
+    return (pos,ground,t,dt,stars,lit)=>{
+      shadow.position.set(pos.x,ground+.085,pos.z);
+      shadow.material.opacity=.63/(1+Math.max(0,pos.y-ground));
+      lantern.scale.setScalar(1.25+stars*.062+.08*Math.sin(5*t));
+      heart.material.opacity=.12+.08*lit+.008*stars;
+      flowers.count=lit*72+stars*2;
+      for(let i=0;i<beacons.length;i++){
+        beacons[i].visible=towers[i].lit;
+        beacons[i].material.opacity=.68+.11*Math.sin(2*t+i);
+      }
+      if(last!==lit){
+        age=0;last=lit;wave.position.set(pos.x,ground+.17,pos.z);
+      }
+      age+=dt;wave.visible=age<1.6;
+      wave.scale.setScalar(.5+age*8);
+      wave.material.opacity=Math.max(0,.85-age*.54);
+    };
+  }
+  return {build};
+})();

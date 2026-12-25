@@ -91,9 +91,9 @@ const Vale = (() => {
         'varying vec3 vP;',
         'void main(){',
         '  float t = clamp(normalize(vP).y, -0.12, 1.0);',
-        '  vec3 horizon = vec3(0.99, 0.55, 0.32);',
-        '  vec3 mid     = vec3(0.42, 0.30, 0.55);',
-        '  vec3 zenith  = vec3(0.07, 0.10, 0.28);',
+        '  vec3 horizon = vec3(1.0, 0.79, 0.63);',
+        '  vec3 mid     = vec3(0.59, 0.54, 0.78);',
+        '  vec3 zenith  = vec3(0.12, 0.19, 0.42);',
         '  vec3 col = mix(horizon, mid, smoothstep(0.0, 0.28, t));',
         '  col = mix(col, zenith, smoothstep(0.24, 0.85, t));',
         '  vec3 sunDir = normalize(vec3(-0.62, 0.10, 0.45));',
@@ -135,8 +135,8 @@ const Vale = (() => {
     geo.rotateX(-Math.PI / 2);
     const p = geo.attributes.position;
     const colors = new Float32Array(p.count * 3);
-    const cSand = new THREE.Color(0xd9b380), cGrass = new THREE.Color(0x5d8f52);
-    const cMeadow = new THREE.Color(0x84b364), cRock = new THREE.Color(0x6b6478);
+    const cSand = new THREE.Color(0xd9b380), cGrass = new THREE.Color(0x4d9076);
+    const cMeadow = new THREE.Color(0xa6c87d), cRock = new THREE.Color(0x6b6478);
     const cSnow = new THREE.Color(0xe8ecf7), cDeep = new THREE.Color(0x39536b);
     const tmp = new THREE.Color();
     for (let i = 0; i < p.count; i++) {
@@ -160,7 +160,7 @@ const Vale = (() => {
 
     const water = new THREE.Mesh(
       new THREE.CircleGeometry(SIZE * 0.86, 48),
-      new THREE.MeshPhongMaterial({ color: 0x2c4a7d, transparent: true, opacity: 0.82, shininess: 140, specular: 0xff9a55 }),
+      new THREE.MeshPhongMaterial({ color: 0x437da1, transparent: true, opacity: 0.82, shininess: 140, specular: 0xff9a55 }),
     );
     water.rotation.x = -Math.PI / 2;
     water.position.y = WATER_Y;
@@ -183,7 +183,7 @@ const Vale = (() => {
     const trunkG = new THREE.CylinderGeometry(0.22, 0.34, 2.2, 6);
     const crownG = new THREE.ConeGeometry(1.7, 5.6, 8);
     const trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshLambertMaterial({ color: 0x5a4030 }), spots.length);
-    const crowns = new THREE.InstancedMesh(crownG, new THREE.MeshLambertMaterial({ color: 0x3a7050 }), spots.length);
+    const crowns = new THREE.InstancedMesh(crownG, new THREE.MeshLambertMaterial({ color: 0x397265 }), spots.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
     spots.forEach((t, i) => {
       pillar(t.x, t.z, .34 * t.s, 7.6 * t.s);
